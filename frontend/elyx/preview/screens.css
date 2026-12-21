@@ -1,0 +1,39 @@
+/* Canvas fallbacks for safe areas, layered OKLCH backgrounds and frozen animations. */
+.ft-preview {
+  --navy-gradient: linear-gradient(145deg, #55518e, #34488a 50%, #22305e);
+  --hero-bg: var(--navy-gradient);
+  --shadow-surface: 0 4px 12px rgba(14, 20, 48, 0.06);
+}
+.ft-mobile header.mesh { padding-top: 18px !important; }
+.ft-preview .mesh {
+  background: radial-gradient(ellipse at 34% 35%, #4f8fdc, #34488a 54%, #26386d);
+}
+.ft-preview .mesh::before, .ft-preview .mesh::after { content: none; display: none; }
+.ft-preview .glass {
+  background: rgba(255,255,255,0.12);
+  box-shadow: 0 3px 6px rgba(4,6,20,0.1);
+}
+.ft-preview .sheet-flow { background-image: linear-gradient(180deg, #e6effc, transparent 24%); }
+.ft-mobile .sheet-flow .sticky { height: 104px !important; }
+.ft-preview .hero .flex-1, .ft-preview .cursor-pointer .flex-1 { flex-grow: 1; }
+.ft-preview .glass > span.absolute, .ft-preview .relative.flex.p-1 > span.absolute { display: none; }
+.ft-preview .glass > button:first-of-type { background: white; border-radius: 7px; }
+.ft-desktop .relative.flex.p-1 > button:first-of-type { background: var(--accent); border-radius: 9px; }
+.ft-desktop .hero, .ft-desktop header button > span.text-white {
+  background: linear-gradient(145deg, #55518e, #34488a 50%, #22305e) !important;
+  box-shadow: 0 6px 16px rgba(14,20,48,0.12) !important;
+}
+.ft-desktop .mesh, .ft-preview .on-navy.rounded-2xl {
+  box-shadow: 0 6px 16px rgba(14,20,48,0.12) !important;
+}
+.ft-preview .sheet-flow { padding-bottom: 120px !important; }
+.ft-preview button.flex-1 { flex-grow: 1; }
+.ft-mobile.ft-screen-0 > nav::before, .ft-mobile.ft-screen-3 > nav::before {
+  content: '';
+  position: absolute;
+  inset: -44px -100px -20px;
+  background: linear-gradient(transparent, white 65%);
+  z-index: -1;
+}
+
+.ft-mobile.ft-screen-3 > nav::before { background: linear-gradient(transparent, #f2f4f8 65%); }

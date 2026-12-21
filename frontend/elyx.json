@@ -1,0 +1,42 @@
+{
+  "files": {
+    "include": [
+      "elyx",
+      "elyx/app.css",
+      "elyx/generated/screens.js",
+      "src",
+      "public",
+      "node_modules/@fontsource/manrope/files"
+    ]
+  },
+  "assets": {
+    "include": [
+      "elyx/assets",
+      "public"
+    ]
+  },
+  "fonts": {
+    "include": [
+      "node_modules/@fontsource/manrope/files"
+    ]
+  },
+  "defaults": {
+    "text": {
+      "font": {
+        "family": "Manrope"
+      }
+    }
+  },
+  "code": {
+    "include": [
+      "elyx/components"
+    ]
+  },
+  "color": {
+    "encoding": "hex"
+  },
+  "baseAppearance": "light",
+  "git": {
+    "flow": "relaxed"
+  }
+}

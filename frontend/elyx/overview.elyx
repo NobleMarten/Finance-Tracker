@@ -1,0 +1,34 @@
+import "elyx/screens/dashboard.elyx" as dashboard
+import "elyx/screens/history.elyx" as history
+import "elyx/screens/stats.elyx" as stats
+import "elyx/screens/add-expense.elyx" as entry
+
+file {
+  draw-connections: .true
+}
+
+Home = frame : dashboard.DashboardMobile {
+  left: 0px,
+  top: 0px,
+  connections[0].label: "Все операции",
+  connections[0].target: History,
+  connections[1].label: "Добавить расход",
+  connections[1].target: NewExpense
+}
+
+History = frame : history.HistoryMobile {
+  left: 580px,
+  top: 0px,
+  connections[0].label: "Статистика",
+  connections[0].target: Stats
+}
+
+Stats = frame : stats.StatsMobile {
+  left: 1160px,
+  top: 0px
+}
+
+NewExpense = frame : entry.NewExpense {
+  left: 0px,
+  top: 1050px
+}

@@ -25,3 +25,7 @@ frontend/test-results
 frontend/playwright-report
 frontend/dev-dist
 frontend/screenshots
+
+# Local Tailwind and Vite builds for Elyx previews
+frontend/elyx/app.css
+frontend/elyx/generated/

@@ -3,9 +3,14 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "elyx": {
+    "root": "./elyx/Root.jsx#Root"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "elyx:css": "tailwindcss -i ./src/index.css -o ./elyx/app.css",
+    "elyx:build": "npm run elyx:css && vite build --config elyx/preview/vite.config.js",
     "preview": "vite preview",
     "lint": "eslint .",
     "screenshots": "playwright test"
