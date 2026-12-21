@@ -68,6 +68,15 @@ export default function DatePicker({ value, min, max, onSelect, onClose, onAfter
     onClose()
   }
 
+  // Focus can reach a day before Radix installs the new top layer's document
+  // listener. Handle the same key locally in that gap, without closing the form.
+  const closeOnEscape = event => {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    event.stopPropagation()
+    onClose()
+  }
+
   return (
     <Dialog.Root open onOpenChange={open => { if (!open) onClose() }}>
       <Dialog.Portal>
@@ -77,6 +86,8 @@ export default function DatePicker({ value, min, max, onSelect, onClose, onAfter
         >
           <Dialog.Content
             data-overlay="datepicker"
+            onEscapeKeyDown={closeOnEscape}
+            onKeyDown={closeOnEscape}
             aria-describedby={undefined}
             className="max-h-[90dvh] w-full max-w-[320px] overflow-y-auto rounded-3xl p-4 outline-none animate-scale-in"
             style={{ background: 'var(--bg-popover)', border: '1px solid var(--border-subtle)', boxShadow: 'var(--shadow-pop)' }}

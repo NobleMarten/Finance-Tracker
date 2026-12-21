@@ -34,6 +34,16 @@ export default function ResponsiveSheet({
   const guardOutside = (e) => { if (!dismissible || inPicker(e)) e.preventDefault() }
   const guardEscape = (e) => { if (!dismissible || inPicker(e)) e.preventDefault() }
 
+  // While a nested sheet unmounts, focus can return before Radix reattaches
+  // its Escape listener. Only the focused sheet may handle an unclaimed key.
+  const handleKeyDown = event => {
+    if (event.key !== 'Escape' || event.defaultPrevented || !open || !dismissible) return
+    if (event.target.closest('[role="dialog"]') !== event.currentTarget || inPicker(event)) return
+    event.preventDefault()
+    event.stopPropagation()
+    onOpenChange(false)
+  }
+
   if (isDesktop) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
@@ -41,6 +51,7 @@ export default function ResponsiveSheet({
           className={cn(className, dialogClassName)}
           onInteractOutside={guardOutside}
           onEscapeKeyDown={guardEscape}
+          onKeyDown={handleKeyDown}
           onCloseAutoFocus={restoreFocus}
         >
           <DialogTitle className="sr-only">{title}</DialogTitle>
@@ -57,6 +68,7 @@ export default function ResponsiveSheet({
         className={cn(className, sheetClassName)}
         onInteractOutside={guardOutside}
         onEscapeKeyDown={guardEscape}
+        onKeyDown={handleKeyDown}
         onCloseAutoFocus={restoreFocus}
       >
         <DrawerTitle className="sr-only">{title}</DrawerTitle>
