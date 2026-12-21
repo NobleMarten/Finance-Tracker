@@ -20,7 +20,7 @@ export default defineConfig({
         .replaceAll('stopColor="var(--chart-bottom)"', 'stopColor="#8fb0f0"')
         .replaceAll('stroke="var(--text-secondary)"', 'stroke="currentColor"')
         .replaceAll('stroke="var(--text-tertiary)"', 'stroke="#9ca2b1"')
-        .replaceAll('fill="var(--text-tertiary)"', 'fill="#687087"')
+        .replaceAll('fill="var(--text-tertiary)"', 'fill="#5c657c"')
         .replaceAll("'var(--bg-elevated)' : isActive", "'#f1f3f7' : isActive")
     },
   }],

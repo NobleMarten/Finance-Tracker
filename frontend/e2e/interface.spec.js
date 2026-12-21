@@ -1,0 +1,116 @@
+import { test, expect } from '@playwright/test'
+import { mockApi } from './fixtures'
+
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockApi(page)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Последние операции' })).toBeVisible()
+})
+
+const navigate = (page, name) => page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
+const amountField = page => page.getByRole('textbox', { name: 'Сумма в рублях' })
+
+test('rejects fractional amounts and posts whole roubles from the keypad', async ({ page }) => {
+  await page.getByRole('button', { name: /^(Добавить расход|Добавить)$/ }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Новый расход' })
+  const amount = amountField(dialog)
+  const submit = dialog.getByRole('button', { name: 'Добавить', exact: true })
+  const posted = []
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/expenses') {
+      posted.push(request.postDataJSON().amount)
+    }
+  })
+  for (const value of ['12,5', '12.5', '0', '2147483648']) {
+    await amount.fill(value)
+    await expect(dialog.getByRole('alert')).toBeVisible()
+    await expect(submit).toBeDisabled()
+    await amount.press('Enter')
+  }
+  await dialog.getByRole('button', { name: 'Очистить сумму' }).click()
+  for (const name of ['3', '2', '0']) {
+    await dialog.getByRole('button', { name, exact: true }).click()
+  }
+  await expect(amount).toHaveValue('320')
+  await submit.click()
+  await expect(dialog).toBeHidden()
+  expect(posted).toEqual([320])
+})
+
+test('history edit is keyboard accessible and restores focus on cancel', async ({ page }) => {
+  await navigate(page, 'История')
+  const row = page.getByRole('button', { name: /^Кофе.*09:12/ })
+  await row.focus()
+  await row.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Изменить расход' })
+  const save = dialog.getByRole('button', { name: 'Сохранить' })
+  await expect(save).toBeDisabled()
+  await amountField(dialog).fill('320.6')
+  await expect(save).toBeDisabled()
+  await amountField(dialog).fill('321')
+  await expect(save).toBeEnabled()
+  await page.keyboard.press('Escape')
+  await expect(row).toBeFocused()
+})
+
+test('arrow keys select periods and themes, including after reload', async ({ page }) => {
+  const month = page.getByRole('tab', { name: 'Месяц' })
+  await month.press('ArrowRight')
+  await expect(page.getByRole('tab', { name: 'Неделя', selected: true })).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(page.getByRole('tab', { name: 'Сегодня', selected: true })).toBeFocused()
+  await page.getByRole('button', { name: 'Профиль' }).first().click()
+  await page.getByRole('radio', { name: 'Океан' }).press('ArrowRight')
+  await expect(page.getByRole('radio', { name: 'Закат' })).toBeChecked()
+  const top = () => page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--mesh-top').trim())
+  const meta = page.locator('meta[name="theme-color"][media*="max-width"]')
+  await expect(meta).toHaveAttribute('content', await top())
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'b')
+  await expect(meta).toHaveAttribute('content', await top())
+})
+
+test('keyboard opens spending days from both charts and expenses from details', async ({ page }) => {
+  await navigate(page, 'Статистика')
+  const bars = page.getByRole('group', { name: /Траты по дням/ })
+  await bars.getByRole('button', { name: /^2 ноября/ }).press('ArrowRight')
+  await expect(bars.getByRole('button', { name: /^7 ноября/ })).toBeFocused()
+  await page.keyboard.press('Enter')
+  const day = page.getByRole('dialog', { name: '7 ноября 2026' })
+  await day.getByRole('button', { name: /^Спортзал/ }).press('Space')
+  await expect(page.getByRole('dialog', { name: 'Изменить расход' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(day).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(day).toBeHidden()
+  await page.getByRole('button', { name: 'Тепловая карта года' }).click()
+  const year = page.getByRole('group', { name: /Тепловая карта трат/ })
+  await year.getByRole('button', { name: /^7 ноября/ }).press('Space')
+  await expect(day).toBeVisible()
+})
+
+test('submit button stays reachable on a short screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.getByRole('button', { name: 'Добавить расход', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Новый расход' })
+  await amountField(dialog).fill('120')
+  const submit = dialog.getByRole('button', { name: 'Добавить', exact: true })
+  await submit.scrollIntoViewIfNeeded()
+  await expect(submit).toBeInViewport({ ratio: 0.99 })
+  await submit.click()
+  await expect(dialog).toBeHidden()
+})
+
+test('Escape closes only the calendar and restores amount entry', async ({ page }) => {
+  await page.getByRole('button', { name: /^(Добавить расход|Добавить)$/ }).first().click()
+  const form = page.getByRole('dialog', { name: 'Новый расход' })
+  await form.getByRole('button', { name: /^Дата расхода/ }).click()
+  const calendar = page.getByRole('dialog', { name: 'Выбор даты' })
+  await expect(calendar.getByRole('button', { name: '16', exact: true })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(calendar).toBeHidden()
+  await expect(amountField(form)).toBeFocused()
+  await page.keyboard.type('320')
+  await expect(amountField(form)).toHaveValue('320')
+})

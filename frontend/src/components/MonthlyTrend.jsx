@@ -68,8 +68,8 @@ export default function MonthlyTrend({
                       style={{
                         maxWidth: barMax,
                         height: animated ? fh : 0,
-                        border: '1px dashed rgba(var(--accent-rgb),0.55)',
-                        background: 'rgba(var(--accent-rgb),0.06)',
+                        border: '1px dashed rgb(var(--accent-rgb) / 0.55)',
+                        background: 'rgb(var(--accent-rgb) / 0.06)',
                         transition: reduced ? 'none' : `height 0.45s cubic-bezier(0.34,1.2,0.64,1) ${i * 0.03 + 0.1}s`,
                       }}
                     />
@@ -84,8 +84,8 @@ export default function MonthlyTrend({
                         : isActive
                           ? 'var(--accent)'
                           : isPartial
-                            ? 'repeating-linear-gradient(135deg, rgba(var(--accent-rgb),0.55) 0 4px, rgba(var(--accent-rgb),0.3) 4px 8px)'
-                            : 'linear-gradient(180deg, rgba(var(--accent-rgb),0.85) 0%, rgba(var(--accent-rgb),0.25) 100%)',
+                            ? 'repeating-linear-gradient(135deg, rgb(var(--accent-rgb) / 0.55) 0 4px, rgb(var(--accent-rgb) / 0.3) 4px 8px)'
+                            : 'linear-gradient(180deg, rgb(var(--accent-rgb) / 0.85) 0%, rgb(var(--accent-rgb) / 0.25) 100%)',
                       transition: reduced
                         ? 'background 0.12s'
                         : `height 0.45s cubic-bezier(0.34,1.2,0.64,1) ${i * 0.03}s, background 0.12s`,
@@ -118,7 +118,7 @@ export default function MonthlyTrend({
           {partialIndex !== null && forecast > 0 && (
             <span className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-[2px]"
-                style={{ border: '1px dashed rgba(var(--accent-rgb),0.7)' }} />
+                style={{ border: '1px dashed rgb(var(--accent-rgb) / 0.7)' }} />
               {data[partialIndex].label} пока · прогноз {fmtShort(forecast)} ₽
             </span>
           )}

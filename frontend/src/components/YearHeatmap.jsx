@@ -1,4 +1,5 @@
 import { useRef, useEffect } from 'react'
+import { useChartDays } from '../hooks/useChartDays'
 import { heatColor } from '../utils/heatmap'
 import { MONTHS_SHORT } from '../utils/months'
 
@@ -16,7 +17,7 @@ const DAY_MS = 86400000
  * `cellSize` scales the grid: 11px keeps a full year swipeable on a phone, the
  * desktop layout has the room to run it larger and fit the whole year at once.
  */
-export default function YearHeatmap({ daily, year, active, onSelect, onHoverDate, cellSize = 11 }) {
+export default function YearHeatmap({ daily, year, active, onSelect, onOpen, onHoverDate, cellSize = 11 }) {
   const CELL = cellSize
   const STEP = CELL + GAP
   const scrollRef = useRef(null)
@@ -59,6 +60,8 @@ export default function YearHeatmap({ daily, year, active, onSelect, onHoverDate
     cells.push({ x: col * STEP, y: row * STEP, m, day, amount })
   }
 
+  const dayProps = useChartDays(cells.flatMap((c, i) => c.amount > 0 ? [i] : []), onOpen)
+
   // Start scrolled to the right edge so the most recent days (near today) are visible.
   useEffect(() => {
     const el = scrollRef.current
@@ -67,7 +70,7 @@ export default function YearHeatmap({ daily, year, active, onSelect, onHoverDate
 
   return (
     <div ref={scrollRef} className="overflow-x-auto no-scrollbar">
-      <svg width={W} height={H + LABEL_H} style={{ display: 'block' }} role="img" aria-label={`Тепловая карта трат за ${year}`}>
+      <svg width={W} height={H + LABEL_H} style={{ display: 'block' }} role="group" aria-label={`Тепловая карта трат за ${year}. Стрелки выбирают день, Enter открывает операции.`}>
         {Object.entries(monthFirstCol).map(([m, col]) => (
           <text key={m} x={col * STEP} y={10} fontSize="9" fill="var(--text-tertiary)">
             {MONTHS_SHORT[m]}
@@ -81,6 +84,7 @@ export default function YearHeatmap({ daily, year, active, onSelect, onHoverDate
             return (
               <rect
                 key={i}
+                {...(hasData && dayProps(i, cell.month, cell.day, cell.amount))}
                 x={c.x}
                 y={c.y}
                 width={CELL}

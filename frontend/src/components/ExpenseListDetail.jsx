@@ -104,33 +104,35 @@ export default function ExpenseListDetail({
             const c = avatarColor(t.description)
             const pct = shareOf > 0 ? Math.round((t.amount / shareOf) * 100) : null
             return (
-              <div
+              <button
+                type="button"
                 key={t.id}
                 onClick={() => onEdit?.(t)}
-                className="py-3 animate-fade-in transition-all duration-150 hover:bg-[var(--bg-elevated)] active:bg-[var(--bg-elevated)] active:scale-[0.99] cursor-pointer rounded-lg"
+                className="block w-full text-left py-3 animate-fade-in transition-all duration-150 hover:bg-[var(--bg-elevated)] active:bg-[var(--bg-elevated)] active:scale-[0.99] cursor-pointer rounded-lg"
                 style={{
                   borderTop: i > 0 ? '1px solid var(--border-muted)' : 'none',
                   animationDelay: `${Math.min(i, 15) * 0.03}s`,
                 }}
               >
-                <div className="flex justify-between items-center">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
+                <span className="flex justify-between items-center">
+                  <span className="flex items-center gap-3 min-w-0">
+                    <span
+                      aria-hidden="true"
                       className="w-10 h-10 rounded-xl flex items-center justify-center text-[14px] font-bold flex-shrink-0"
                       style={{ background: c.bg, color: c.fg }}
                     >
                       {t.description?.trim() ? t.description.trim()[0].toUpperCase() : '—'}
-                    </div>
-                    <div className="flex flex-col min-w-0">
+                    </span>
+                    <span className="flex flex-col min-w-0">
                       <span className="text-[14px] font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
                         {titleOf(t)}
                       </span>
                       <span className="text-[12px] font-medium" style={{ color: 'var(--text-tertiary)' }}>
                         {t.ts.getDate()} {MONTHS_GEN[t.ts.getMonth()]} · {fmtTime(t.ts)}
                       </span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 pl-3 flex-shrink-0">
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-2 pl-3 flex-shrink-0">
                     {pct !== null && (
                       <span className="text-[12px]" style={{ color: 'var(--text-tertiary)' }}>{pct}%</span>
                     )}
@@ -140,16 +142,16 @@ export default function ExpenseListDetail({
                     >
                       {fmtRub(t.amount)}
                     </span>
-                  </div>
-                </div>
+                  </span>
+                </span>
                 {pct !== null && (
-                  <div className="h-[3px] w-full rounded-full overflow-hidden mt-2.5 ml-[52px]"
+                  <span className="block h-[3px] w-full rounded-full overflow-hidden mt-2.5 ml-[52px]"
                     style={{ background: 'var(--bg-elevated)', width: 'calc(100% - 52px)' }}>
-                    <div className="h-full rounded-full"
-                      style={{ width: `${pct}%`, background: 'linear-gradient(90deg, rgba(var(--accent-rgb),0.5) 0%, var(--accent) 100%)' }} />
-                  </div>
+                    <span className="block h-full rounded-full"
+                      style={{ width: `${pct}%`, background: 'linear-gradient(90deg, rgb(var(--accent-rgb) / 0.5) 0%, var(--accent) 100%)' }} />
+                  </span>
                 )}
-              </div>
+              </button>
             )
           })}
         </div>
@@ -183,7 +185,7 @@ function DayStrip({ daysInMonth, today, perDay }) {
                 height: 18,
                 background: n === 0
                   ? 'var(--bg-elevated)'
-                  : `rgba(var(--accent-rgb),${n > 1 ? 1 : 0.6})`,
+                  : `rgb(var(--accent-rgb) / ${n > 1 ? 1 : 0.6})`,
                 opacity: future ? 0.35 : 1,
               }}
             />

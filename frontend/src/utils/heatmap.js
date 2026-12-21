@@ -20,5 +20,5 @@ export function heatLevel(amount, max) {
 export function heatColor(amount, max) {
   const lvl = heatLevel(amount, max)
   if (lvl === 0) return 'var(--bg-elevated)'
-  return `rgba(${ACCENT}, ${LEVEL_ALPHA[lvl]})`
+  return `rgb(${ACCENT} / ${LEVEL_ALPHA[lvl]})`
 }

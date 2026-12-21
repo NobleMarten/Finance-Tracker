@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { toDateInput } from '../utils/date'
 import DateChip from './DateChip'
-import Numpad from './Numpad'
+import { parseAmount } from '../utils/expenseAmount'
 import ExpenseForm from './ExpenseForm'
 import { Trash2 } from 'lucide-react'
 
@@ -12,16 +12,8 @@ export default function EditExpense({ expense, onUpdate, onDelete, desktop = fal
   const [desc, setDesc] = useState(expense.description || '')
   const [date, setDate] = useState(originalDate)
   const [busy, setBusy] = useState(false)
-  // Удаление в два касания. В History оно спрятано за свайпом — сам жест
-  // защищает от случайного нажатия; у кнопки в шапке такой защиты нет,
-  // а промахнуться по соседнему Cancel на телефоне легко.
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const hiddenRef = useRef(null)
-
-  // Focus hidden input on mount so physical keyboard works immediately
-  useEffect(() => {
-    hiddenRef.current?.focus({ preventScroll: true })
-  }, [])
+  const amountRef = useRef(null)
 
   // Взведённое подтверждение само снимается: иначе оно останется висеть, и
   // следующее касание — уже с другим намерением — удалит трату.
@@ -31,39 +23,17 @@ export default function EditExpense({ expense, onUpdate, onDelete, desktop = fal
     return () => clearTimeout(id)
   }, [confirmDelete])
 
-  const press = (ch) => {
-    navigator.vibrate?.(10)
-    if (ch === '←' || ch === 'Backspace') {
-      setAmt(a => a.slice(0, -1) || '0')
-      return
-    }
-    if (ch === 'Enter') { submit(); return }
-    if (ch === ',') ch = '.'
-    if (!/^[\d.]$/.test(ch)) return
-    if (ch === '.' && amt.includes('.')) return
-    setAmt(a => {
-      const next = a === '0' && ch !== '.' ? ch : a + ch
-      return next.length > 10 ? a : next
-    })
-  }
-
-  // Physical keyboard handler on hidden input
-  const onKeyDown = (e) => {
-    if (e.key === 'Escape' || e.key === 'Tab') return
-    e.preventDefault()
-    press(e.key)
-  }
-
+  const amount = parseAmount(amt)
   const dateChanged = date !== originalDate
 
-  const ready = parseFloat(amt) > 0 &&
-    (parseFloat(amt) !== expense.amount || desc !== (expense.description || '') || dateChanged)
+  const ready = amount !== null &&
+    (amount !== expense.amount || desc !== (expense.description || '') || dateChanged)
 
   const submit = async () => {
     if (!ready || busy) return
     setBusy(true)
     try {
-      const payload = { amount: Math.round(parseFloat(amt)), description: desc }
+      const payload = { amount, description: desc }
       // Only send the date when it actually moved. `baseTs` keeps the recorded
       // time of day so editing shifts the day and nothing else.
       if (dateChanged) {
@@ -125,22 +95,14 @@ export default function EditExpense({ expense, onUpdate, onDelete, desktop = fal
         </button>
       )}
       amt={amt}
+      amountRef={amountRef}
+      onAmount={setAmt}
       desc={desc}
       onDesc={setDesc}
       ready={ready}
       busy={busy}
       onSubmit={submit}
       submitLabel="Сохранить"
-      hiddenInput={
-        <input
-          ref={hiddenRef}
-          onKeyDown={onKeyDown}
-          readOnly
-          className="absolute h-0 w-0 opacity-0 pointer-events-none"
-          aria-hidden="true"
-          tabIndex={-1}
-        />
-      }
       dateChip={
         <DateChip
           value={date}
@@ -148,10 +110,9 @@ export default function EditExpense({ expense, onUpdate, onDelete, desktop = fal
           changed={dateChanged}
           onReset={() => setDate(originalDate)}
           resetLabel="Вернуть"
-          onAfterClose={() => hiddenRef.current?.focus({ preventScroll: true })}
+          onAfterClose={() => amountRef.current?.focus({ preventScroll: true })}
         />
       }
-      numpad={<Numpad onPress={press} />}
     />
   )
 }

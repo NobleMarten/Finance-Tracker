@@ -6,7 +6,7 @@ export colors = tokens {
   primary: #1f2b4d,
   primary-foreground: card,
   muted: #eef1f6,
-  muted-foreground: #687087,
+  muted-foreground: #5c657c,
   border: #e4e7ee,
   destructive: #d9363e,
   success: #18874a,

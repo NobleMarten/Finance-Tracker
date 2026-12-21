@@ -9,7 +9,7 @@ export function draftStyle(primary, surface, background) {
     ...(primary && {
       '--primary': channels(primary),
       '--accent': primary,
-      '--accent-rgb': channels(primary).replaceAll(' ', ', '),
+      '--accent-rgb': channels(primary),
       '--ring': channels(primary),
     }),
     ...(surface && { '--card': channels(surface), '--bg-surface': surface }),

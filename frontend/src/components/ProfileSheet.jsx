@@ -13,7 +13,7 @@ export default function ProfileSheet({ open, onOpenChange, onOpenTokens }) {
 
   return (
     <ResponsiveSheet open={open} onOpenChange={onOpenChange} title="Профиль" dialogClassName="max-w-sm">
-      <div className="px-5 pb-6 pt-5">
+      <div className="min-h-0 overflow-y-auto px-5 pb-6 pt-5">
         <div className="flex items-center gap-4">
           <span className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl text-xl font-bold text-white" style={{ background: 'var(--navy-gradient)' }}>
             {initial}
@@ -72,17 +72,18 @@ function ThemePicker() {
         {THEMES.map(({ id, label, swatch }) => {
           const active = current === id
           return (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              onClick={() => pick(id)}
-              className="group flex flex-col items-center gap-1.5"
-            >
+            <label key={id} className="group flex cursor-pointer flex-col items-center gap-1.5">
+              <input
+                type="radio"
+                name="theme"
+                className="peer sr-only"
+                value={id}
+                checked={active}
+                onChange={() => pick(id)}
+              />
               <span
                 className={cn(
-                  'relative flex h-16 w-full items-center justify-center rounded-2xl ring-offset-2 ring-offset-background transition-[box-shadow,transform] duration-200 group-active:scale-95',
+                  'relative flex h-16 w-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-primary items-center justify-center rounded-2xl ring-offset-2 ring-offset-background transition-[box-shadow,transform] duration-200 group-active:scale-95',
                   active ? 'ring-2 ring-foreground' : 'ring-1 ring-black/5',
                 )}
                 style={{ background: swatch }}
@@ -94,7 +95,7 @@ function ThemePicker() {
                 )}
               </span>
               <span className={cn('text-[12px] font-semibold', active ? 'text-foreground' : 'text-muted-foreground')}>{label}</span>
-            </button>
+            </label>
           )
         })}
       </div>
