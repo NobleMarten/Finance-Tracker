@@ -24,7 +24,7 @@
   --secondary: 238 241 246;
   --secondary-foreground: 31 43 77;
   --muted: 238 241 246;
-  --muted-foreground: 104 112 135;
+  --muted-foreground: 92 101 124;
   --destructive: 217 54 62;
   --destructive-foreground: 255 255 255;
   --success-rgb: 24 135 74;
@@ -34,23 +34,23 @@
   --radius: 1rem;
 
   /* Semantic tokens */
-  --bg-base: #F2F4F8;
-  --bg-surface: #FFFFFF;
+  --bg-base: rgb(var(--background));
+  --bg-surface: rgb(var(--card));
   --bg-elevated: #F1F3F7;
   --bg-hover: #ECEFF4;
 
   --border-subtle: rgba(14, 20, 48, 0.07);
   --border-muted: rgba(14, 20, 48, 0.05);
 
-  --text-primary: #0E1430;
+  --text-primary: rgb(var(--foreground));
   --text-secondary: rgba(14, 20, 48, 0.64);
-  --text-tertiary: rgba(14, 20, 48, 0.45);
-  --text-ghost: rgba(14, 20, 48, 0.24);
+  --text-tertiary: rgb(var(--muted-foreground));
+  --text-ghost: var(--text-tertiary);
 
-  --accent: #1F2B4D;
-  --accent-rgb: 31, 43, 77;
-  --accent-soft: rgba(31, 43, 77, 0.08);
-  --accent-glow: rgba(31, 43, 77, 0.18);
+  --accent: rgb(var(--primary));
+  --accent-rgb: var(--primary);
+  --accent-soft: rgb(var(--primary) / 0.08);
+  --accent-glow: rgb(var(--primary) / 0.18);
   --on-accent: #fff;
 
   --danger: #D9363E;
@@ -77,8 +77,8 @@
   --shadow-menu-up: 0 0 0 1px rgba(14, 20, 48, 0.05), 0 -12px 40px -8px rgba(14, 20, 48, 0.18);
   --shadow-modal: 0 0 0 1px rgba(14, 20, 48, 0.05), 0 40px 80px -20px rgba(14, 20, 48, 0.32);
 
-  --app-bg: #F2F4F8;
-  --bg-popover: #FFFFFF;
+  --app-bg: var(--bg-base);
+  --bg-popover: var(--bg-surface);
 
   /* Navy hero panels (period totals on History / Stats). */
   --hero-bg: var(--navy-gradient);
@@ -107,14 +107,14 @@
 .hero, .on-navy {
   --text-primary: #FFFFFF;
   --text-secondary: rgba(255, 255, 255, 0.78);
-  --text-tertiary: rgba(255, 255, 255, 0.60);
-  --text-ghost: rgba(255, 255, 255, 0.36);
+  --text-tertiary: rgba(255, 255, 255, 0.90);
+  --text-ghost: var(--text-tertiary);
 
   --accent: #FFFFFF;
-  --accent-rgb: 255, 255, 255;
+  --accent-rgb: 255 255 255;
   --accent-soft: rgba(255, 255, 255, 0.14);
   --accent-glow: rgba(0, 0, 0, 0.25);
-  --on-accent: #1F2B4D;
+  --on-accent: rgb(var(--primary));
 
   --border-subtle: rgba(255, 255, 255, 0.14);
   --border-muted: rgba(255, 255, 255, 0.10);
@@ -126,6 +126,16 @@
   --danger-soft: rgba(255, 255, 255, 0.14);
   --success: #A7F0C6;
   --success-soft: rgba(255, 255, 255, 0.14);
+}
+
+svg [role="button"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.on-navy button:focus-visible, .on-navy [role="tabpanel"]:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
 }
 
 /* ─── Monetary figures ─── */
@@ -269,10 +279,10 @@ input, button, select, textarea {
 
 @keyframes subtlePulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.3);
+    box-shadow: 0 0 0 0 rgb(var(--accent-rgb) / 0.3);
   }
   50% {
-    box-shadow: 0 0 16px 4px rgba(var(--accent-rgb), 0.15);
+    box-shadow: 0 0 16px 4px rgb(var(--accent-rgb) / 0.15);
   }
 }
 
@@ -377,12 +387,13 @@ input, button, select, textarea {
 
 .auth-input::placeholder {
   color: var(--text-ghost);
+  opacity: 1;
 }
 
 .auth-input:focus {
   border-color: transparent;
   background: var(--bg-surface);
-  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.35);
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
 .auth-icon-btn {

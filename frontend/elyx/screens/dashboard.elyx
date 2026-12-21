@@ -1,0 +1,19 @@
+import "elyx/components/Screens.jsx" as screens
+
+export DashboardMobile = frame : screens.HomeScreen {
+  meta: {code: "frontend/src/components/Dashboard.jsx#Dashboard"},
+  props: {desktop: .false},
+  left: 0px,
+  top: 0px,
+  width: 390px,
+  height: 844px
+}
+
+export DashboardDesktop = frame : screens.HomeScreen {
+  meta: {code: "frontend/src/components/Dashboard.jsx#Dashboard"},
+  props: {desktop: .true},
+  left: 700px,
+  top: 0px,
+  width: 1440px,
+  height: 900px
+}

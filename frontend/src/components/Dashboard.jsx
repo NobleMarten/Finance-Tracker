@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { Plus, CalendarMinus, Repeat2, UserRound, ChevronDown, ChevronRight, Receipt } from 'lucide-react'
 import { api } from '../api/api'
 import PullToRefresh from './PullToRefresh'
@@ -204,6 +204,21 @@ function Hero({
   desktop, period, onSelect, weekOpen, weekTx, onEdit,
   value, usd, actions, sparkline, summaryError, onRetrySummary,
 }) {
+  const panelId = useId()
+  const movePeriod = (event, index) => {
+    const next = {
+      ArrowRight: (index + 1) % PERIODS.length,
+      ArrowLeft: (index + PERIODS.length - 1) % PERIODS.length,
+      Home: 0,
+      End: PERIODS.length - 1,
+    }[event.key]
+    if (next === undefined) return
+    event.preventDefault()
+    if (next === index) return
+    event.currentTarget.parentElement.children[next].focus()
+    onSelect(PERIODS[next].key)
+  }
+
   return (
     <header
       className={cn('mesh on-navy flex-shrink-0 text-white', desktop ? 'rounded-3xl px-8 pb-7 pt-7 shadow-[0_24px_48px_-24px_rgba(14,20,48,0.6)]' : 'px-5 pb-12')}
@@ -213,19 +228,23 @@ function Hero({
     >
       {/* Top row: greeting. Profile lives in the action tiles (mobile) / top nav (desktop). */}
       <div className="min-w-0">
-        <div className="text-[12px] font-medium capitalize text-white/55">{currentMonth()}</div>
+        <div className="text-[12px] font-medium capitalize text-white/90">{currentMonth()}</div>
         <div className="text-[15px] font-semibold tracking-tight">{greeting()}</div>
       </div>
 
       {/* Period switch — labels only; the figure lives once, below. */}
       <div className="mt-5 flex gap-1.5" role="tablist" aria-label="Период">
-        {PERIODS.map(({ key, label }) => {
+        {PERIODS.map(({ key, label }, index) => {
           const active = period === key
           return (
             <button
               key={key}
               type="button"
               role="tab"
+              id={panelId + '-' + key}
+              aria-controls={panelId}
+              tabIndex={active ? 0 : -1}
+              onKeyDown={event => movePeriod(event, index)}
               aria-selected={active}
               aria-expanded={key === 'week' && !desktop ? weekOpen : undefined}
               onClick={() => onSelect(key)}
@@ -244,7 +263,7 @@ function Hero({
       </div>
 
       {/* Big amount */}
-      <div className="mt-6">
+      <div className="mt-6" role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + period} tabIndex={0}>
         {summaryError && <div className="mb-3 text-[12px] text-white/80">
           <p role="alert">Не удалось загрузить итог: {summaryError}</p>
           <button type="button" onClick={onRetrySummary} className="mt-1 rounded px-1 py-1 font-semibold underline">Повторить</button>
@@ -258,7 +277,7 @@ function Hero({
             ? <span aria-label={summaryError ? 'Итог недоступен' : 'Итог загружается'}>— ₽</span>
             : <NumberTicker value={value} format={fmtRub} />}
         </div>
-        <div className="mt-2 h-4 text-[13px] font-medium tabular-nums text-white/55">{usd ? `≈ ${usd}` : ''}</div>
+        <div className="mt-2 h-4 text-[13px] font-medium tabular-nums text-white/90">{usd ? `≈ ${usd}` : ''}</div>
       </div>
 
       {/* Week list — the old week-card dropdown */}
@@ -298,7 +317,7 @@ function Hero({
             >
               <Icon className="h-[22px] w-[22px]" strokeWidth={primary ? 2.4 : 1.9} />
             </span>
-            <span className="max-w-full truncate px-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-white/60">{label}</span>
+            <span className="max-w-full truncate px-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-white/90">{label}</span>
           </button>
         ))}
       </div>
@@ -321,7 +340,7 @@ function WeekList({ items, onEdit, onNavy = false }) {
         i > 0 && (onNavy ? 'border-t border-white/[0.07]' : 'border-t border-border/60'),
       )}
     >
-      <span className={cn('w-5 flex-shrink-0 text-[11px] font-semibold', onNavy ? 'text-white/40' : 'text-muted-foreground')}>
+      <span className={cn('w-5 flex-shrink-0 text-[11px] font-semibold', onNavy ? 'text-white/85' : 'text-muted-foreground')}>
         {WEEKDAYS[t.ts.getDay()]}
       </span>
       <span className={cn('min-w-0 flex-1 truncate text-[13px] font-medium', onNavy ? 'text-white/85' : 'text-foreground/80')}>

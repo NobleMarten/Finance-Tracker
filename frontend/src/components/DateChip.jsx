@@ -24,13 +24,6 @@ export default function DateChip({
 }) {
   const [open, setOpen] = useState(false)
 
-  // Runs whether the calendar was dismissed or a date was picked, so the parent
-  // form can take keyboard focus back for its keypad.
-  const close = () => {
-    setOpen(false)
-    onAfterClose?.()
-  }
-
   return (
     <div className="mt-3 flex flex-shrink-0 items-center gap-2">
       <button
@@ -63,7 +56,8 @@ export default function DateChip({
           min={minDateInput()}
           max={todayInput()}
           onSelect={onChange}
-          onClose={close}
+          onClose={() => setOpen(false)}
+          onAfterClose={onAfterClose}
         />
       )}
     </div>

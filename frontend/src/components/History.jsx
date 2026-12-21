@@ -237,7 +237,7 @@ export default function History({
   useEffect(() => {
     if (!desktop) return
     const onKey = (e) => {
-      if (e.target.matches?.('input, textarea')) return
+      if (e.defaultPrevented || e.target.closest?.('input, textarea, select, [role=dialog], [contenteditable=true]')) return
       if (e.key === 'ArrowLeft') setOffset(o => o + 1)
       else if (e.key === 'ArrowRight') setOffset(o => Math.max(0, o - 1))
     }
@@ -347,6 +347,7 @@ function Segments({ seg, onSeg, desktop = false, onNavy = false }) {
       {SEGMENTS.map((lbl, i) => (
         <button
           key={lbl}
+          aria-pressed={seg === i}
           onClick={() => onSeg(i)}
           className={`relative ${desktop ? 'w-20 py-1.5 text-[12px]' : 'w-16 py-1.5 text-[12px]'} font-semibold tracking-wide transition-colors duration-200 active:scale-95`}
           style={{ color: seg === i ? (onNavy ? '#1f2b4d' : '#fff') : (onNavy ? 'rgba(255,255,255,0.7)' : 'var(--text-tertiary)') }}
@@ -532,7 +533,7 @@ function WeekStrip({ week, offset, setOffset }) {
                   borderRadius: 3,
                   background: selected
                     ? 'var(--accent)'
-                    : d.total > 0 ? 'rgba(var(--accent-rgb), 0.35)' : 'var(--border-subtle)',
+                    : d.total > 0 ? 'rgb(var(--accent-rgb) / 0.35)' : 'var(--border-subtle)',
                 }}
               />
             </div>
@@ -586,7 +587,7 @@ function Group({ group, periodTotal, index, children, desktop = false, partial =
           <div className="mt-2 h-[3px] rounded-full overflow-hidden" style={{ background: 'var(--border-muted)' }}>
             <div
               className="h-full rounded-full transition-all duration-500"
-              style={{ width: `${Math.max(2, share * 100)}%`, background: 'rgba(var(--accent-rgb), 0.6)' }}
+              style={{ width: `${Math.max(2, share * 100)}%`, background: 'rgb(var(--accent-rgb) / 0.6)' }}
             />
           </div>
         </div>
@@ -608,12 +609,12 @@ function Group({ group, periodTotal, index, children, desktop = false, partial =
 function Avatar({ text, size = 40 }) {
   const c = avatarColor(text)
   return (
-    <div
+    <span aria-hidden="true"
       className="flex items-center justify-center flex-shrink-0 font-bold"
       style={{ width: size, height: size, borderRadius: 12, background: c.bg, color: c.fg, fontSize: 14 }}
     >
       {text?.trim() ? text.trim()[0].toUpperCase() : '—'}
-    </div>
+    </span>
   )
 }
 
@@ -633,9 +634,10 @@ function rowMeta(t, seg) {
  */
 function Row({ t, seg, index, first, onEdit }) {
   return (
-    <div
+    <button
+      type="button"
       onClick={onEdit}
-      className="relative flex items-center gap-3 px-3.5 py-3 cursor-pointer animate-fade-in transition-colors duration-150 active:bg-[var(--bg-hover)]"
+      className="relative flex w-full items-center text-left focus-visible:-outline-offset-2 gap-3 px-3.5 py-3 cursor-pointer animate-fade-in transition-colors duration-150 active:bg-[var(--bg-hover)]"
       style={{ animationDelay: `${Math.min(index, 12) * 0.03}s` }}
     >
       {/* Divider inset past the avatar, iOS-list style */}
@@ -643,18 +645,18 @@ function Row({ t, seg, index, first, onEdit }) {
         <span className="absolute top-0 right-0" style={{ left: 66, borderTop: '1px solid var(--border-subtle)' }} />
       )}
       <Avatar text={t.description} />
-      <div className="flex-1 min-w-0">
-        <div className="text-[14px] font-semibold truncate" style={{ color: t.description?.trim() ? 'var(--text-primary)' : 'var(--text-tertiary)' }}>
+      <span className="flex flex-col flex-1 min-w-0">
+        <span className="text-[14px] font-semibold truncate" style={{ color: t.description?.trim() ? 'var(--text-primary)' : 'var(--text-tertiary)' }}>
           {titleOf(t)}
-        </div>
-        <div className="text-[12px] font-medium mt-0.5" style={{ color: 'var(--text-tertiary)' }}>
+        </span>
+        <span className="text-[12px] font-medium mt-0.5" style={{ color: 'var(--text-tertiary)' }}>
           {rowMeta(t, seg)}
-        </div>
-      </div>
+        </span>
+      </span>
       <span className="text-[15px] font-semibold whitespace-nowrap" style={{ color: 'var(--text-primary)', letterSpacing: '-0.01em' }}>
         {fmtRub(t.amount)}
       </span>
-    </div>
+    </button>
   )
 }
 
@@ -841,30 +843,31 @@ function DesktopRow({ t, seg, index, onEdit, onDelete }) {
 
   return (
     <div
-      className="group flex items-center gap-4 -mx-3 px-3 py-2.5 rounded-xl cursor-pointer animate-fade-in transition-colors duration-150 hover:bg-[var(--bg-elevated)]"
+      className="group flex items-center gap-4 -mx-3 px-3 rounded-xl animate-fade-in transition-colors duration-150 hover:bg-[var(--bg-elevated)]"
       style={{ animationDelay: `${Math.min(index, 12) * 0.025}s` }}
-      onClick={onEdit}
     >
-      <Avatar text={t.description} />
-      <span className="text-[14px] flex-1 min-w-0 font-semibold truncate" style={{ color: t.description?.trim() ? 'var(--text-primary)' : 'var(--text-tertiary)' }}>
-        {titleOf(t)}
-      </span>
-      <span className="text-[12px] font-medium w-32 flex-shrink-0" style={{ color: 'var(--text-tertiary)' }}>
-        {rowMeta(t, seg)}
-      </span>
-      <span
-        className="text-[15px] font-semibold whitespace-nowrap w-28 text-right flex-shrink-0"
-        style={{ color: 'var(--text-primary)', letterSpacing: '-0.01em' }}
-      >
-        {fmtRub(t.amount)}
-      </span>
+      <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 items-center gap-4 rounded-lg py-2.5 text-left">
+        <Avatar text={t.description} />
+        <span className="text-[14px] flex-1 min-w-0 font-semibold truncate" style={{ color: t.description?.trim() ? 'var(--text-primary)' : 'var(--text-tertiary)' }}>
+          {titleOf(t)}
+        </span>
+        <span className="text-[12px] font-medium w-32 flex-shrink-0" style={{ color: 'var(--text-tertiary)' }}>
+          {rowMeta(t, seg)}
+        </span>
+        <span
+          className="text-[15px] font-semibold whitespace-nowrap w-28 text-right flex-shrink-0"
+          style={{ color: 'var(--text-primary)', letterSpacing: '-0.01em' }}
+        >
+          {fmtRub(t.amount)}
+        </span>
+      </button>
       <button
-        onClick={(e) => {
-          e.stopPropagation()
+        type="button"
+        onClick={() => {
           if (armed) onDelete?.()
           else setArmed(true)
         }}
-        aria-label={armed ? 'Подтвердить удаление' : 'Удалить расход'}
+        aria-label={`${armed ? 'Подтвердить удаление' : 'Удалить расход'} — ${titleOf(t)}, ${fmtRub(t.amount)}`}
         title={armed ? 'Нажмите ещё раз, чтобы удалить' : 'Удалить'}
         className={`w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-lg transition-all duration-150 ${
           armed ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'

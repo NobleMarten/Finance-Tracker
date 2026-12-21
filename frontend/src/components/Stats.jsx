@@ -15,6 +15,7 @@ import {
   ChartColumn, Grid3x3, Hash, TrendingUp, Repeat2, CalendarRange,
   Receipt, Wallet, Scale, CalendarX, Flame, CalendarDays, ArrowUpToLine, History as HistoryIcon, Sparkles,
 } from 'lucide-react'
+import { useChartDays } from '../hooks/useChartDays'
 import { useSwipeNav } from '../hooks/useSwipeNav'
 
 const MONTHS_FULL = MONTHS_NOM
@@ -509,6 +510,8 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                           maxAmount={maxAmount}
                           avg={avgCalendar}
                           active={activeDay}
+                          month={month}
+                          onOpen={setDetailDay}
                           onSelect={toggleSel}
                           onHover={setChartHover}
                           plotW={600}
@@ -523,7 +526,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                           daily={stats.year_daily}
                           year={year}
                           active={yearActive}
-                          onSelect={toggleYearSel}
+                          onSelect={toggleYearSel} onOpen={(m, d) => goToDate(year, m, d)}
                           onHoverDate={setYearHover}
                           cellSize={15}
                         />
@@ -691,6 +694,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
               >
                 <button
                   onClick={() => changeView('bars')}
+                  aria-pressed={view === 'bars'}
                   aria-label="Столбцы по дням"
                   className="w-7 h-7 flex items-center justify-center rounded-md transition-all active:scale-95"
                   style={{ background: view === 'bars' ? 'var(--accent-soft)' : 'transparent', color: view === 'bars' ? 'var(--accent)' : 'var(--text-tertiary)' }}
@@ -699,6 +703,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                 </button>
                 <button
                   onClick={() => changeView('year')}
+                  aria-pressed={view === 'year'}
                   aria-label="Тепловая карта года"
                   className="w-7 h-7 flex items-center justify-center rounded-md transition-all active:scale-95"
                   style={{ background: view === 'year' ? 'var(--accent-soft)' : 'transparent', color: view === 'year' ? 'var(--accent)' : 'var(--text-tertiary)' }}
@@ -737,6 +742,8 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                   maxAmount={maxAmount}
                   avg={avgCalendar}
                   active={activeDay}
+                  month={month}
+                  onOpen={setDetailDay}
                   onSelect={toggleSel}
                   onHover={setChartHover}
                 />
@@ -771,7 +778,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                   daily={stats.year_daily}
                   year={year}
                   active={yearActive}
-                  onSelect={toggleYearSel}
+                  onSelect={toggleYearSel} onOpen={(m, d) => goToDate(year, m, d)}
                   onHoverDate={setYearHover}
                 />
               </>
@@ -912,6 +919,7 @@ function ViewBtn({ active, onClick, label, children }) {
     <button
       onClick={onClick}
       aria-label={label}
+      aria-pressed={active}
       className="w-7 h-7 flex items-center justify-center rounded-md transition-all"
       style={{
         background: active ? 'var(--accent-soft)' : 'transparent',
@@ -1048,7 +1056,7 @@ function EmptyState({ isCurrentMonth, monthName, onAddExpense }) {
  * bars may get, which is the only thing that differs between the two layouts.
  */
 function BarChart({
-  data, maxAmount, active, onSelect, onHover, avg = 0,
+  data, maxAmount, active, month, onSelect, onHover, onOpen, avg = 0,
   plotW = 280, barH = 72, maxBar = 12, maxGap = 3, labelSize = 8, scrollable = true,
 }) {
   const reduced = usePrefersReducedMotion()
@@ -1060,13 +1068,14 @@ function BarChart({
   const totalW = data.length * (barWidth + gap) - gap
   const svgW = Math.max(totalW, plotW)
   const gradId = 'bar-grad'
+  const dayProps = useChartDays(data.filter(d => d.amount > 0).map(d => d.day), (_, day) => onOpen(day))
 
   useEffect(() => {
     if (reduced) { setAnimated(true); return }
     setAnimated(false)
     const id = setTimeout(() => setAnimated(true), 30)
     return () => clearTimeout(id)
-  }, [data, reduced])
+  }, [month, reduced])
 
   return (
     <div>
@@ -1078,8 +1087,8 @@ function BarChart({
         viewBox={`0 0 ${svgW} ${BAR_H + labelSize * 2.25}`}
         width="100%"
         style={{ display: 'block', minWidth: scrollable ? Math.min(totalW, plotW) : 0, overflow: 'visible' }}
-        role="img"
-        aria-label={`Траты по дням, максимум ${fmtShort(maxAmount)} ₽`}
+        role="group"
+        aria-label={`Траты по дням, максимум ${fmtShort(maxAmount)} ₽. Стрелки выбирают день, Enter открывает операции.`}
       >
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
@@ -1104,6 +1113,7 @@ function BarChart({
           return (
             <g
               key={d.day}
+              {...(hasData && dayProps(d.day, month, d.day, d.amount))}
               onMouseEnter={() => hasData && onHover?.(d.day)}
               onMouseLeave={() => onHover?.(null)}
               onClick={() => hasData && onSelect?.(d.day)}
@@ -1323,7 +1333,7 @@ function ProgressBar({ pct, index }) {
         className="h-full rounded-full"
         style={{
           width: `${width}%`,
-          background: 'linear-gradient(90deg, rgba(var(--accent-rgb),0.5) 0%, var(--accent) 100%)',
+          background: 'linear-gradient(90deg, rgb(var(--accent-rgb) / 0.5) 0%, var(--accent) 100%)',
           transition: reduced ? 'none' : 'width 0.6s cubic-bezier(0.34,1.1,0.64,1)',
         }}
       />

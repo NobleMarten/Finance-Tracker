@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useInView, useMotionValue, useSpring } from 'motion/react'
+import { usePrefersReducedMotion } from '../../hooks/useReducedMotion'
 import { cn } from '@/lib/utils'
 
 /**
@@ -9,6 +10,14 @@ import { cn } from '@/lib/utils'
  * `format` renders each frame; it receives the rounded number.
  */
 export function NumberTicker({ value, format = (n) => String(n), className, delay = 0, ...props }) {
+  const reduced = usePrefersReducedMotion()
+  if (reduced) {
+    return <span className={cn('inline-block tabular-nums', className)} {...props}>{format(value)}</span>
+  }
+  return <AnimatedNumber value={value} format={format} className={className} delay={delay} {...props} />
+}
+
+function AnimatedNumber({ value, format, className, delay, ...props }) {
   const ref = useRef(null)
   const motionValue = useMotionValue(0)
   const spring = useSpring(motionValue, { damping: 38, stiffness: 320, restDelta: 0.5 })

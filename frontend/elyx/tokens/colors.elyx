@@ -1,0 +1,20 @@
+// Light palette from src/index.css, including the semantic aliases used by the app.
+export colors = tokens {
+  background: #f2f4f8,
+  foreground: #0e1430,
+  card: .white,
+  primary: #1f2b4d,
+  primary-foreground: card,
+  muted: #eef1f6,
+  muted-foreground: #5c657c,
+  border: #e4e7ee,
+  destructive: #d9363e,
+  success: #18874a,
+  warning: #b4580b,
+  bg-base: background,
+  bg-surface: card,
+  text-primary: foreground,
+  accent: primary,
+  danger: destructive,
+  handle: opacity(foreground, 15%)
+}

@@ -1,0 +1,86 @@
+import "elyx/screens/dashboard.elyx" as home
+import "elyx/screens/history.elyx" as history
+import "elyx/screens/stats.elyx" as stats
+import "elyx/screens/add-expense.elyx" as entry
+import "elyx/tokens/colors.elyx" as base
+
+// Edit these opaque colors to compare a proposal against the app on the left.
+export draft = tokens {
+  primary: base.colors.primary,
+  surface: "#ffffff",
+  background: base.colors.background
+}
+
+CurrentHome = frame : home.DashboardMobile {
+  left: 0px,
+  top: 0px
+}
+
+DraftHome = frame : home.DashboardMobile {
+  props: {
+    background: draft.background,
+    draft: .true,
+    primary: draft.primary,
+    surface: draft.surface
+  },
+  left: 520px,
+  top: 0px
+}
+
+CurrentEntry = frame : entry.NewExpense {
+  left: 0px,
+  top: 1040px,
+
+  form {
+    props: {amount: 320, description: "Кофе"}
+  }
+}
+
+DraftEntry = frame : entry.NewExpense {
+  left: 520px,
+  top: 1040px,
+  fill[0].color: draft.background,
+
+  form {
+    props: {
+      amount: 320,
+      background: draft.background,
+      description: "Кофе",
+      draft: .true,
+      primary: draft.primary,
+      surface: draft.surface
+    }
+  }
+}
+
+CurrentHistory = frame : history.HistoryMobile {
+  left: 0px,
+  top: 1880px
+}
+
+DraftHistory = frame : history.HistoryMobile {
+  props: {
+    background: draft.background,
+    draft: .true,
+    primary: draft.primary,
+    surface: draft.surface
+  },
+  left: 520px,
+  top: 1880px
+}
+
+CurrentStats = frame : stats.StatsMobile {
+  left: 0px,
+  top: 2920px
+}
+
+DraftStats = frame : stats.StatsMobile {
+  props: {
+    background: draft.background,
+    draft: .true,
+    primary: draft.primary,
+    surface: draft.surface
+  },
+  left: 520px,
+  top: 2920px
+}

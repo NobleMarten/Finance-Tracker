@@ -1,0 +1,57 @@
+import "elyx/components/Finance.jsx" as ui
+import "elyx/tokens/colors.elyx" as theme
+
+export NewExpense = frame {
+  left: 0px,
+  top: 0px,
+  width: 390px,
+  layout: {stack: {direction: .column, align-items: .center}},
+  fill: theme.colors.background,
+  corner-radius: [28px, 28px, 0px, 0px],
+  padding-top: 10px,
+  children: [handle, form],
+
+  handle = frame {
+    width: 40px,
+    height: 6px,
+    fill: theme.colors.handle,
+    corner-radius: 3px
+  }
+
+  form = frame : ui.ExpenseEntry {
+    meta: {code: "frontend/src/components/AddExpense.jsx#AddExpense"},
+    props: {amount: 0, description: ""},
+    width: 100%
+  }
+}
+
+RepeatExpense = frame : NewExpense {
+  left: 490px,
+  top: 0px,
+
+  form {
+    props: {amount: 320, description: "Кофе"}
+  }
+}
+
+DesktopExpense = frame {
+  left: 980px,
+  top: 0px,
+  width: 420px,
+  layout: {stack: {direction: .column}},
+  fill: theme.colors.background,
+  corner-radius: 24px,
+  children: [form, close],
+
+  close = frame : ui.DialogCloseIcon {
+    top: 24px,
+    right: 24px,
+    ignore-stack: .true
+  }
+
+  form = frame : ui.ExpenseEntry {
+    meta: {code: "frontend/src/components/AddExpense.jsx#AddExpense"},
+    props: {amount: 2840, description: "Продукты", desktop: .true},
+    width: 100%
+  }
+}

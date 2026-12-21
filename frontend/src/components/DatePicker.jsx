@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useState } from 'react'
+import * as Dialog from '@radix-ui/react-dialog'
 import { toDateInput, todayInput } from '../utils/date'
 
 const MONTHS = [
@@ -23,34 +23,17 @@ const leadingBlanks = (y, m) => (new Date(y, m, 1).getDay() + 6) % 7
  * chip sits mid-screen in both the add and edit flows, so a dropdown would need
  * flip logic to avoid running off the bottom on short viewports.
  *
- * Portalled to document.body on purpose. The screen wrappers animate with
- * `fadeIn`/`fadeInUp`, which animate `transform` — and a transformed ancestor
- * becomes the containing block for `position: fixed` descendants and opens its
- * own stacking context. Left in place, the overlay stays trapped in that
- * subtree and the numpad paints over it no matter how high its z-index is.
+ * Use the same Radix focus stack as the parent form. The calendar gets
+ * its own focus scope and Escape closes only the topmost dialog.
  *
  * `min`/`max` are inclusive `YYYY-MM-DD` bounds. Comparing them as strings is
  * safe — ISO dates sort chronologically as text.
  */
-export default function DatePicker({ value, min, max, onSelect, onClose }) {
+export default function DatePicker({ value, min, max, onSelect, onClose, onAfterClose }) {
   const [view, setView] = useState(() => {
     const [y, m] = value.split('-').map(Number)
     return { y, m: m - 1 }
   })
-  const panelRef = useRef(null)
-
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') { e.stopPropagation(); onClose() }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
-  // Move focus into the panel so Escape and Tab behave predictably, and so the
-  // hidden keypad input in the parent screen stops swallowing keystrokes.
-  useEffect(() => { panelRef.current?.focus() }, [])
-
   const today = todayInput()
   const blanks = leadingBlanks(view.y, view.m)
   const total = daysInMonth(view.y, view.m)
@@ -85,114 +68,121 @@ export default function DatePicker({ value, min, max, onSelect, onClose }) {
     onClose()
   }
 
-  return createPortal(
-    <div
-      data-overlay="datepicker"
-      className="fixed inset-0 flex items-center justify-center px-6 animate-fade-in"
-      style={{
-        // Inline so no build step can drop it, and above the toast layer.
-        zIndex: 400,
-        // A modal Radix dialog / vaul sheet underneath sets pointer-events:none
-        // on <body>; this layer lives outside it and must stay clickable.
-        pointerEvents: 'auto',
-        background: 'var(--scrim)',
-        backdropFilter: 'blur(2px)',
-      }}
-      onClick={onClose}
-    >
-      <div
-        ref={panelRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Выбор даты"
-        onClick={e => e.stopPropagation()}
-        className="w-full max-w-[320px] p-4 outline-none animate-scale-in"
-        style={{
-          background: 'var(--bg-popover)',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: 24,
-          boxShadow: 'var(--shadow-pop)',
-        }}
-      >
-        {/* Month navigation */}
-        <div className="flex items-center justify-between mb-4">
-          <NavButton dir="prev" disabled={prevBlocked} onClick={() => shiftMonth(-1)} />
-          <div
-            className="text-[14px] font-bold tracking-tight"
-            style={{ color: 'var(--text-primary)' }}
-          >
-            {MONTHS[view.m]} {view.y}
-          </div>
-          <NavButton dir="next" disabled={nextBlocked} onClick={() => shiftMonth(1)} />
-        </div>
+  // Focus can reach a day before Radix installs the new top layer's document
+  // listener. Handle the same key locally in that gap, without closing the form.
+  const closeOnEscape = event => {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    event.stopPropagation()
+    onClose()
+  }
 
-        {/* Weekday header */}
-        <div className="grid grid-cols-7 gap-1 mb-1">
-          {WEEKDAYS.map(w => (
-            <div
-              key={w}
-              className="h-6 flex items-center justify-center text-[11px] font-semibold"
-              style={{ color: 'var(--text-tertiary)' }}
-            >
-              {w}
-            </div>
-          ))}
-        </div>
-
-        {/* Day grid */}
-        <div className="grid grid-cols-7 gap-1">
-          {Array.from({ length: blanks }, (_, i) => <div key={`b${i}`} />)}
-          {Array.from({ length: total }, (_, i) => {
-            const day = i + 1
-            const d = cellDate(day)
-            const disabled = d < min || d > max
-            const selected = d === value
-            const isToday = d === today
-
-            return (
-              <button
-                key={day}
-                type="button"
-                disabled={disabled}
-                onClick={() => pick(day)}
-                aria-current={selected ? 'date' : undefined}
-                className="h-9 flex items-center justify-center text-[13px] tabular-nums transition-colors duration-100 hover:bg-[var(--bg-hover)]"
-                style={{
-                  borderRadius: 'var(--radius-full)',
-                  fontWeight: selected || isToday ? 700 : 500,
-                  background: selected ? 'var(--accent)' : 'transparent',
-                  color: selected
-                    ? '#fff'
-                    : disabled
-                      ? 'var(--text-ghost)'
-                      : isToday
-                        ? 'var(--accent)'
-                        : 'var(--text-secondary)',
-                  border: !selected && isToday
-                    ? '1px solid var(--accent)'
-                    : '1px solid transparent',
-                  boxShadow: 'none',
-                  cursor: disabled ? 'default' : 'pointer',
-                }}
-              >
-                {day}
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Shortcuts — backdating usually means "I forgot yesterday". */}
-        <div
-          className="flex gap-2 mt-4 pt-3"
-          style={{ borderTop: '1px solid var(--border-subtle)' }}
+  return (
+    <Dialog.Root open onOpenChange={open => { if (!open) onClose() }}>
+      <Dialog.Portal>
+        <Dialog.Overlay
+          className="fixed inset-0 z-[400] flex items-center justify-center px-6 animate-fade-in"
+          style={{ background: 'var(--scrim)', backdropFilter: 'blur(2px)' }}
         >
-          <QuickButton label="Сегодня" onClick={() => quick(0)} />
-          <QuickButton label="Вчера" onClick={() => quick(1)} />
-        </div>
-      </div>
-    </div>,
-    document.body,
+          <Dialog.Content
+            data-overlay="datepicker"
+            onEscapeKeyDown={closeOnEscape}
+            onKeyDown={closeOnEscape}
+            aria-describedby={undefined}
+            className="max-h-[90dvh] w-full max-w-[320px] overflow-y-auto rounded-3xl p-4 outline-none animate-scale-in"
+            style={{ background: 'var(--bg-popover)', border: '1px solid var(--border-subtle)', boxShadow: 'var(--shadow-pop)' }}
+            onOpenAutoFocus={event => {
+              const selected = event.target.querySelector('[aria-current="date"]:enabled')
+              if (selected) {
+                event.preventDefault()
+                selected.focus()
+              }
+            }}
+            onCloseAutoFocus={event => {
+              event.preventDefault()
+              onAfterClose?.()
+            }}
+          >
+            <Dialog.Title className="sr-only">Выбор даты</Dialog.Title>
+            {/* Month navigation */}
+            <div className="flex items-center justify-between mb-4">
+              <NavButton dir="prev" disabled={prevBlocked} onClick={() => shiftMonth(-1)} />
+              <div
+                className="text-[14px] font-bold tracking-tight"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                {MONTHS[view.m]} {view.y}
+              </div>
+              <NavButton dir="next" disabled={nextBlocked} onClick={() => shiftMonth(1)} />
+            </div>
+
+            {/* Weekday header */}
+            <div className="grid grid-cols-7 gap-1 mb-1">
+              {WEEKDAYS.map(w => (
+                <div
+                  key={w}
+                  className="h-6 flex items-center justify-center text-[11px] font-semibold"
+                  style={{ color: 'var(--text-tertiary)' }}
+                >
+                  {w}
+                </div>
+              ))}
+            </div>
+
+            {/* Day grid */}
+            <div className="grid grid-cols-7 gap-1">
+              {Array.from({ length: blanks }, (_, i) => <div key={`b${i}`} />)}
+              {Array.from({ length: total }, (_, i) => {
+                const day = i + 1
+                const d = cellDate(day)
+                const disabled = d < min || d > max
+                const selected = d === value
+                const isToday = d === today
+
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => pick(day)}
+                    aria-current={selected ? 'date' : undefined}
+                    className="h-9 flex items-center justify-center disabled:opacity-40 text-[13px] tabular-nums transition-colors duration-100 hover:bg-[var(--bg-hover)]"
+                    style={{
+                      borderRadius: 'var(--radius-full)',
+                      fontWeight: selected || isToday ? 700 : 500,
+                      background: selected ? 'var(--accent)' : 'transparent',
+                      color: selected
+                        ? '#fff'
+                        : disabled
+                          ? 'var(--text-ghost)'
+                          : isToday
+                            ? 'var(--accent)'
+                            : 'var(--text-secondary)',
+                      border: !selected && isToday
+                        ? '1px solid var(--accent)'
+                        : '1px solid transparent',
+                      boxShadow: 'none',
+                      cursor: disabled ? 'default' : 'pointer',
+                    }}
+                  >
+                    {day}
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Shortcuts — backdating usually means "I forgot yesterday". */}
+            <div
+              className="flex gap-2 mt-4 pt-3"
+              style={{ borderTop: '1px solid var(--border-subtle)' }}
+            >
+              <QuickButton label="Сегодня" onClick={() => quick(0)} />
+              <QuickButton label="Вчера" onClick={() => quick(1)} />
+            </div>
+          </Dialog.Content>
+        </Dialog.Overlay>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }
 

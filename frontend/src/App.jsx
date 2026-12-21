@@ -167,6 +167,7 @@ export default function App() {
         open={addOpen}
         onOpenChange={setAddOpen}
         title="Новый расход"
+        repositionInputs
         dialogClassName="max-w-[420px]"
       >
         <AddExpense
@@ -183,6 +184,7 @@ export default function App() {
         open={Boolean(editingExpense)}
         onOpenChange={(o) => { if (!o) setEditingExpense(null) }}
         title="Изменить расход"
+        repositionInputs
         dialogClassName="max-w-[420px]"
       >
         {lastEdited.current && (

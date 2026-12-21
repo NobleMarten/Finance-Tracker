@@ -117,7 +117,7 @@ export default function ApiTokens() {
             placeholder="Для какого устройства?"
             aria-label="Название токена"
             maxLength={100}
-            className="mb-3 h-11 w-full rounded-xl bg-muted px-3.5 text-[14px] font-medium outline-none placeholder:font-normal placeholder:text-foreground/35 focus:ring-2 focus:ring-primary/25"
+            className="mb-3 h-11 w-full rounded-xl bg-muted px-3.5 text-[14px] font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground focus:ring-2 focus:ring-primary"
           />
           <Button onClick={create} disabled={!name.trim() || creating} className="w-full">
             {creating ? <span className="animate-spin-btn" /> : 'Создать токен'}

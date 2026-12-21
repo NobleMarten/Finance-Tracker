@@ -5,7 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 
 export default [
-  { ignores: ['dist', 'dev-dist', 'node_modules', 'test-results', 'playwright-report', 'screenshots'] },
+  { ignores: ['dist', 'elyx/generated', 'dev-dist', 'node_modules', 'test-results', 'playwright-report', 'screenshots'] },
   {
     files: ['**/*.{js,jsx}'],
     languageOptions: {

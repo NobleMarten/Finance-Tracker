@@ -1,0 +1,70 @@
+import "elyx/components/Finance.jsx" as ui
+import "elyx/tokens/colors.elyx" as theme
+
+RecentExpenses = frame {
+  left: 0px,
+  top: 0px,
+  width: 390px,
+  layout: {stack: {direction: .column}},
+  fill: theme.colors.card,
+  corner-radius: 16px,
+  padding: 20px,
+  children: [heading, coffee, taxi, groceries],
+
+  heading = frame : ui.SectionHeading {
+    meta: {code: "frontend/src/components/SectionCard.jsx#SectionTitle"},
+    props: {
+      meta: "Сегодня",
+      title: "Последние операции"
+    }
+  }
+
+  coffee = frame : ui.ExpenseRow {
+    meta: {code: "frontend/src/components/TxRow.jsx#TxRow"},
+    props: {amount: 320, description: "Кофе", time: "09:12"},
+    width: 100%
+  }
+
+  taxi = frame : ui.ExpenseRow {
+    meta: {code: "frontend/src/components/TxRow.jsx#TxRow"},
+    props: {amount: 680, description: "Такси", time: "08:40"},
+    width: 100%
+  }
+
+  groceries = frame : ui.ExpenseRow {
+    meta: {code: "frontend/src/components/TxRow.jsx#TxRow"},
+    props: {amount: 2840, description: "Продукты", time: "08:15"},
+    width: 100%
+  }
+}
+
+Buttons = frame {
+  left: 490px,
+  top: 0px,
+  width: 390px,
+  layout: {stack: {direction: .column, item-gap: 12px}},
+  fill: theme.colors.card,
+  corner-radius: 16px,
+  padding: 20px,
+  children: [add, loadMore, remove, disabled],
+
+  add = frame : ui.ActionButton {
+    meta: {code: "frontend/src/components/ui/button.jsx#Button"},
+    props: {label: "Добавить", variant: "default"}
+  }
+
+  loadMore = frame : ui.ActionButton {
+    meta: {code: "frontend/src/components/ui/button.jsx#Button"},
+    props: {label: "Загрузить ещё", variant: "outline"}
+  }
+
+  remove = frame : ui.ActionButton {
+    meta: {code: "frontend/src/components/ui/button.jsx#Button"},
+    props: {label: "Удалить", variant: "destructive"}
+  }
+
+  disabled = frame : ui.ActionButton {
+    meta: {code: "frontend/src/components/ui/button.jsx#Button"},
+    props: {disabled: .true, label: "Добавить"}
+  }
+}
