@@ -4,6 +4,7 @@ import '@fontsource/manrope/500.css'
 import '@fontsource/manrope/600.css'
 import '@fontsource/manrope/700.css'
 import './app.css'
+import './preview/draft.css'
 
 export function Root({ children }) {
   return children

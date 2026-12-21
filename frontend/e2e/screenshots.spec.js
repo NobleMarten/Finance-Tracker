@@ -1,8 +1,9 @@
-import { test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { mockApi } from './fixtures'
 
+const output = process.env.SCREENSHOT_DIR || 'screenshots'
 const shot = (page, testInfo, name) =>
-  page.screenshot({ path: `screenshots/${testInfo.project.name}/${name}.png`, fullPage: false })
+  page.screenshot({ path: `${output}/${testInfo.project.name}/${name}.png`, fullPage: false })
 
 const settle = (page) => page.waitForTimeout(900)
 
@@ -28,12 +29,16 @@ test('screens', async ({ page }, testInfo) => {
   }
 
   await go('История')
+  await expect(page.getByText('Считаем итог…')).toHaveCount(0)
+  await expect(page.locator('body')).toContainText(/1\s?000\s?₽/)
   await shot(page, testInfo, '03-history')
   await go('Статистика')
+  await expect(page.getByRole('button', { name: 'Показать: крупные траты' })).toBeVisible()
   await page.waitForTimeout(600)
   await shot(page, testInfo, '04-stats')
   await page.getByRole('button', { name: 'Показать: крупные траты' }).first().click()
   await settle(page)
+  await expect(page.getByRole('dialog').getByText('Спортзал')).toBeVisible()
   await shot(page, testInfo, '11-stats-drill')
   await page.keyboard.press('Escape')
   await settle(page)

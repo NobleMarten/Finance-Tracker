@@ -1,6 +1,8 @@
-import { MONTHS_GEN } from '../../src/utils/months'
+import { MONTHS_GEN } from '../../src/utils/months.js'
 
-// Only the generated preview module imports this clock. Elyx's Intl ignores ru-RU.
+export const demoNow = '2026-11-16T15:00:00+03:00'
+
+// Only the generated preview module substitutes PreviewDate for Date. Elyx's Intl ignores ru-RU.
 export function PreviewDate(...args) {
   const date = new Date(...(args.length ? args : [PreviewDate.now()]))
   const format = date.toLocaleDateString.bind(date)
@@ -13,4 +15,4 @@ export function PreviewDate(...args) {
   return date
 }
 
-PreviewDate.now = () => Date.UTC(2026, 10, 16, 12)
+PreviewDate.now = () => new Date(demoNow).getTime()

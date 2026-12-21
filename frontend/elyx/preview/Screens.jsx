@@ -8,11 +8,11 @@ import { transactions } from './data'
 const pagination = { ready: true, hasMore: false, count: transactions.length }
 const noop = () => {}
 
-export function Screen({ screen, desktop }) {
+export function Screen({ screen, desktop, draft }) {
   const common = { desktop, transactions, pagination, onOpenProfile: noop, onAddExpense: noop }
   const layout = desktop ? 'ft-desktop' : 'ft-mobile'
   return (
-    <div className={`ft-preview ${layout} ft-screen-${screen} relative flex flex-col overflow-hidden bg-background`} style={{ height: '100vh' }}>
+    <div className={`ft-preview ${draft ? 'ft-draft' : ''} ${layout} ft-screen-${screen} relative flex flex-col overflow-hidden bg-background`} style={{ height: '100vh', ...draft }}>
       {desktop && <TopNav screen={screen} />}
       {screen === 0 && <Dashboard {...common} />}
       {screen === 1 && <History {...common} view={{ seg: 0, offset: 0 }} />}

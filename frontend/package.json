@@ -11,6 +11,7 @@
     "build": "vite build",
     "elyx:css": "tailwindcss -i ./src/index.css -o ./elyx/app.css",
     "elyx:build": "npm run elyx:css && vite build --config elyx/preview/vite.config.js",
+    "elyx:check": "npm run elyx:build && node elyx/check.js",
     "preview": "vite preview",
     "lint": "eslint .",
     "screenshots": "playwright test"
