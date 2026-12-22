@@ -1,6 +1,6 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Plus, CalendarMinus, Repeat2, UserRound, ChevronDown, ChevronRight, Receipt } from 'lucide-react'
-import { api } from '../api/api'
+import { useReport } from '../hooks/useReports'
 import PullToRefresh from './PullToRefresh'
 import { NumberTicker } from './magicui/number-ticker'
 import { Button } from './ui/button'
@@ -45,55 +45,33 @@ function groupByDay(items) {
 }
 
 export default function Dashboard({
-  transactions, onEdit, onRefresh, onNavigate, onAdd, onOpenProfile, desktop = false, pagination, summaryRevision,
+  transactions, onEdit, onRefresh, onNavigate, onAdd, onOpenProfile, desktop = false, pagination, reports,
 }) {
-  const [rate, setRate] = useState(null)
   const [period, setPeriod] = useState('month')
   const [weekOpen, setWeekOpen] = useState(false)
-  const [summary, setSummary] = useState(null)
-  const [summaryError, setSummaryError] = useState(null)
-  const [summaryAttempt, setSummaryAttempt] = useState(0)
-
-  // Totals must cover the whole period, independently of the expenses page.
-  // Existing /stats returns daily aggregates, not the full expense history.
-  useEffect(() => {
-    let active = true
-    const controller = new AbortController()
-    setSummary(null)
-    setSummaryError(null)
-    const now = new Date()
-    const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7))
-    const current = api.getStats(now.getMonth() + 1, now.getFullYear(), { signal: controller.signal })
-    const previous = weekStart.getMonth() !== now.getMonth()
-      ? api.getStats(weekStart.getMonth() + 1, weekStart.getFullYear(), { signal: controller.signal })
-      : Promise.resolve(null)
-    Promise.all([current, previous]).then(([month, earlier]) => {
-      if (!active) return
-      const daily = [...(month.daily ?? []), ...(earlier?.daily ?? [])].map(row => {
-        const [year, m, day] = row.date.split('-').map(Number)
-        return { amount: row.amount, ts: new Date(year, m - 1, day) }
-      })
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-      setSummary({
-        daily,
-        totals: {
-          month: month.currentmonth,
-          week: daily.filter(t => t.ts >= weekStart).reduce((sum, t) => sum + t.amount, 0),
-          day: daily.filter(t => t.ts >= today && t.ts < new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)).reduce((sum, t) => sum + t.amount, 0),
-        },
-      })
-    }).catch(error => { if (active) setSummaryError(error.message) })
-    return () => { active = false; controller.abort() }
-  }, [summaryRevision, summaryAttempt])
-
-  useEffect(() => {
-    api.getRate('RUB', 'USD')
-      .then(data => setRate(data?.rate ?? null))
-      .catch(() => setRate(null))
-  }, [])
-
   const { sorted, w0, m0 } = usePeriods(transactions)
+  const current = useReport(reports, 'getStats', m0.getMonth() + 1, m0.getFullYear())
+  const rate = useReport(reports, 'getRate', 'RUB', 'USD').data?.rate
+  const needsEarlier = w0 < m0 && (desktop || period === 'week')
+  const earlier = useReport(reports, 'getStats', needsEarlier ? w0.getMonth() + 1 : null, w0.getFullYear())
+  const summaryError = current.error || (needsEarlier && earlier.error)
+  const summary = useMemo(() => {
+    if (!current.data) return null
+    const daily = current.data.daily.map(row => {
+      const [year, month, day] = row.date.split('-').map(Number)
+      return { amount: row.amount, ts: new Date(year, month - 1, day) }
+    })
+    const start = toDateInput(w0)
+    const today = toDateInput(new Date())
+    const weekRows = [...current.data.daily, ...(earlier.data?.daily ?? [])]
+    return { daily, totals: {
+      month: current.data.currentmonth,
+      week: w0 < m0 && !earlier.data ? null : weekRows.reduce((sum, row) =>
+        row.date >= start && row.date <= today ? sum + row.amount : sum, 0),
+      day: current.data.daily.find(row => row.date === today)?.amount ?? 0,
+    } }
+  }, [current.data, earlier.data, w0, m0])
+
   const weekTx = useMemo(() => sorted.filter(t => t.ts >= w0).slice(0, 8), [sorted, w0])
   const recentGroups = useMemo(() => groupByDay(sorted.slice(0, desktop ? 12 : 8)), [sorted, desktop])
 
@@ -132,9 +110,13 @@ export default function Dashboard({
       onSelect={selectPeriod}
       weekOpen={weekOpen && !desktop}
       weekTx={weekTx}
+      loadingRows={pagination.refreshing}
       onEdit={onEdit}
       summaryError={summaryError}
-      onRetrySummary={() => setSummaryAttempt(value => value + 1)}
+      onRetrySummary={() => {
+        if (current.error) current.retry()
+        if (needsEarlier && earlier.error) earlier.retry()
+      }}
       value={value}
       usd={fmtUsd(value, rate)}
       actions={actions}
@@ -151,16 +133,16 @@ export default function Dashboard({
             <section className="rounded-2xl bg-card px-6 pb-4 pt-5 shadow-soft">
               <RecentHeader onAll={() => onNavigate?.(1)} />
               {pagination.hasMore && <p className="mb-3 text-[12px] text-muted-foreground">Более ранние траты можно загрузить в истории.</p>}
-              <RecentList groups={recentGroups} onEdit={onEdit} onAdd={() => onAdd?.()} />
+              <RecentList loading={pagination.refreshing} groups={recentGroups} onEdit={onEdit} onAdd={() => onAdd?.()} />
             </section>
           </div>
           <aside className="flex min-w-0 flex-col gap-5">
             <section className="rounded-2xl bg-card px-5 pb-3 pt-5 shadow-soft">
               <div className="mb-2 flex items-baseline justify-between">
                 <h2 className="text-[17px] font-bold tracking-tight">На этой неделе</h2>
-                <span className="text-[13px] font-semibold tabular-nums text-muted-foreground">{displayedTotals ? fmtRub(displayedTotals.week) : '—'}</span>
+                <span className="text-[13px] font-semibold tabular-nums text-muted-foreground">{displayedTotals?.week != null ? fmtRub(displayedTotals.week) : '—'}</span>
               </div>
-              <WeekList items={weekTx} onEdit={onEdit} />
+              <WeekList items={weekTx} onEdit={onEdit} loading={pagination.refreshing} />
             </section>
             <section className="rounded-2xl bg-card p-5 shadow-soft">
               <div className="text-[12px] font-semibold text-muted-foreground">Сегодня</div>
@@ -180,7 +162,7 @@ export default function Dashboard({
       <section className="sheet-flow relative -mt-7 flex-1 rounded-t-[28px] bg-card px-5 pt-6">
         <RecentHeader onAll={() => onNavigate?.(1)} />
         {pagination.hasMore && <p className="mb-3 text-[12px] text-muted-foreground">Более ранние траты можно загрузить в истории.</p>}
-        <RecentList groups={recentGroups} onEdit={onEdit} onAdd={() => onAdd?.()} />
+        <RecentList loading={pagination.refreshing} groups={recentGroups} onEdit={onEdit} onAdd={() => onAdd?.()} />
         {/* Clearance for the floating nav, and the fade under it: at the end of
             the list this is plain white space below the last row; mid-scroll it
             sticks to the bottom edge and rows dissolve into it instead of
@@ -202,7 +184,7 @@ export default function Dashboard({
 
 function Hero({
   desktop, period, onSelect, weekOpen, weekTx, onEdit,
-  value, usd, actions, sparkline, summaryError, onRetrySummary,
+  value, usd, actions, sparkline, summaryError, onRetrySummary, loadingRows,
 }) {
   const panelId = useId()
   const movePeriod = (event, index) => {
@@ -288,7 +270,7 @@ function Hero({
         {/* inert while collapsed: hidden rows must not take focus or clicks. */}
         <div className="overflow-hidden" {...(weekOpen ? {} : { inert: '' })}>
           <div className="rounded-2xl border border-white/10 bg-white/[0.07] px-3 py-1.5">
-            <WeekList items={weekTx} onEdit={onEdit} onNavy />
+            <WeekList items={weekTx} onEdit={onEdit} loading={loadingRows} onNavy />
           </div>
         </div>
       </div>
@@ -325,7 +307,8 @@ function Hero({
   )
 }
 
-function WeekList({ items, onEdit, onNavy = false }) {
+function WeekList({ items, onEdit, onNavy = false, loading }) {
+  if (loading && !items.length) return <p className="py-3 text-center text-xs">Загружаем операции…</p>
   if (items.length === 0) {
     return <p className={cn('py-3 text-center text-[12px]', onNavy ? 'text-white/50' : 'text-muted-foreground')}>На этой неделе трат нет</p>
   }
@@ -370,7 +353,8 @@ function RecentHeader({ onAll }) {
   )
 }
 
-function RecentList({ groups, onEdit, onAdd }) {
+function RecentList({ groups, onEdit, onAdd, loading }) {
+  if (loading && !groups.length) return <div role="status" className="py-6 text-center text-sm text-muted-foreground">Загружаем операции…</div>
   if (groups.length === 0) {
     return (
       <div className="flex flex-col items-center py-12 text-center animate-fade-in">

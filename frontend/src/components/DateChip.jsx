@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { CalendarDays } from 'lucide-react'
 import { dayLabel, minDateInput, todayInput } from '../utils/date'
 import DatePicker from './DatePicker'
@@ -20,14 +20,15 @@ export default function DateChip({
   changed,
   onReset,
   resetLabel = 'Сбросить',
-  onAfterClose,
 }) {
+  const trigger = useRef(null)
   const [open, setOpen] = useState(false)
 
   return (
     <div className="mt-3 flex flex-shrink-0 items-center gap-2">
       <button
         type="button"
+        ref={trigger}
         onClick={() => setOpen(true)}
         aria-label={`Дата расхода: ${dayLabel(value)}. Изменить`}
         aria-haspopup="dialog"
@@ -57,7 +58,12 @@ export default function DateChip({
           max={todayInput()}
           onSelect={onChange}
           onClose={() => setOpen(false)}
-          onAfterClose={onAfterClose}
+          onAfterClose={() => {
+            const button = trigger.current
+            if (button?.isConnected && !button.closest('[data-state="closed"], [inert]')) {
+              button.focus({ preventScroll: true })
+            }
+          }}
         />
       )}
     </div>

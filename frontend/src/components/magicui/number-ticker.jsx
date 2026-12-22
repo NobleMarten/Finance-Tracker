@@ -19,7 +19,8 @@ export function NumberTicker({ value, format = (n) => String(n), className, dela
 
 function AnimatedNumber({ value, format, className, delay, ...props }) {
   const ref = useRef(null)
-  const motionValue = useMotionValue(0)
+  const initial = useRef(value)
+  const motionValue = useMotionValue(value)
   const spring = useSpring(motionValue, { damping: 38, stiffness: 320, restDelta: 0.5 })
   const inView = useInView(ref, { once: true, margin: '0px' })
   const formatRef = useRef(format)
@@ -37,7 +38,7 @@ function AnimatedNumber({ value, format, className, delay, ...props }) {
 
   return (
     <span ref={ref} className={cn('inline-block tabular-nums', className)} {...props}>
-      {format(0)}
+      {format(initial.current)}
     </span>
   )
 }

@@ -105,7 +105,7 @@ test('submit button stays reachable on a short screen', async ({ page }) => {
   await expect(dialog).toBeHidden()
 })
 
-test('Escape closes only the calendar and restores amount entry', async ({ page }) => {
+test('Escape closes only the calendar and restores the date trigger', async ({ page }) => {
   await page.getByRole('button', { name: /^(Добавить расход|Добавить)$/ }).first().click()
   const form = page.getByRole('dialog', { name: 'Новый расход' })
   await form.getByRole('button', { name: /^Дата расхода/ }).click()
@@ -113,7 +113,8 @@ test('Escape closes only the calendar and restores amount entry', async ({ page 
   await expect(calendar.getByRole('button', { name: '16', exact: true })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(calendar).toBeHidden()
-  await expect(amountField(form)).toBeFocused()
+  await expect(form.getByRole('button', { name: /^Дата расхода/ })).toBeFocused()
+  await amountField(form).focus()
   await page.keyboard.type('320')
   await expect(amountField(form)).toHaveValue('320')
 })

@@ -118,7 +118,7 @@ async function req(path, options = {}) {
     },
   })
   if (!res.ok) {
-    if (res.status === 401) notifyUnauthorized()
+    if (res.status === 401 && !options.signal?.aborted) notifyUnauthorized()
     const text = await res.text()
     throw new Error(formatApiError(text))
   }
@@ -210,8 +210,8 @@ export const api = {
     req(`/api/expenses/${id}`, { method: 'DELETE' }),
   updateTransaction: (id, data) =>
     req(`/api/expenses/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
-  getRate: (from = 'RUB', to = 'USD') =>
-    req(`/api/rate?from=${from}&to=${to}`),
+  getRate: (from = 'RUB', to = 'USD', { signal } = {}) =>
+    req(`/api/rate?from=${from}&to=${to}`, { signal }),
   getDailyTotals: (from, to, { signal } = {}) => {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
     const query = new URLSearchParams({ from, to, tz })

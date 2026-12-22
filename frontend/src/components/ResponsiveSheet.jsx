@@ -20,8 +20,9 @@ export default function ResponsiveSheet({
     if (open) opener.current = document.activeElement
   }, [open])
   const restoreFocus = event => {
-    if (!opener.current?.isConnected || opener.current === document.body) return
     event.preventDefault()
+    if (!opener.current?.isConnected || opener.current === document.body ||
+        opener.current.closest('[data-state="closed"][role="dialog"], [inert]')) return
     opener.current.focus({ preventScroll: true })
   }
 
@@ -32,12 +33,23 @@ export default function ResponsiveSheet({
     e?.target?.closest?.('[data-overlay="datepicker"]'),
   )
   const guardOutside = (e) => { if (!dismissible || inPicker(e)) e.preventDefault() }
-  const guardEscape = (e) => { if (!dismissible || inPicker(e)) e.preventDefault() }
+  // Radix's document capture listener can still belong to the previous
+  // sheet when focus enters or leaves a nested dialog. For keys inside a
+  // dialog defer dismissal to the focused dialog's local handler below.
+  const guardEscape = event => {
+    if (!dismissible || inPicker(event) || event.target.closest?.('[role="dialog"]')) event.preventDefault()
+  }
 
-  // While a nested sheet unmounts, focus can return before Radix reattaches
-  // its Escape listener. Only the focused sheet may handle an unclaimed key.
+  const focusExpense = event => {
+    const input = event.target.querySelector('[data-expense-amount]')
+    if (!input) return
+    event.preventDefault()
+    const target = isDesktop ? input : event.target
+    target.focus({ preventScroll: true })
+  }
+
   const handleKeyDown = event => {
-    if (event.key !== 'Escape' || event.defaultPrevented || !open || !dismissible) return
+    if (event.key !== 'Escape' || !open || !dismissible) return
     if (event.target.closest('[role="dialog"]') !== event.currentTarget || inPicker(event)) return
     event.preventDefault()
     event.stopPropagation()
@@ -52,6 +64,7 @@ export default function ResponsiveSheet({
           onInteractOutside={guardOutside}
           onEscapeKeyDown={guardEscape}
           onKeyDown={handleKeyDown}
+          onOpenAutoFocus={focusExpense}
           onCloseAutoFocus={restoreFocus}
         >
           <DialogTitle className="sr-only">{title}</DialogTitle>
@@ -69,6 +82,7 @@ export default function ResponsiveSheet({
         onInteractOutside={guardOutside}
         onEscapeKeyDown={guardEscape}
         onKeyDown={handleKeyDown}
+        onOpenAutoFocus={focusExpense}
         onCloseAutoFocus={restoreFocus}
       >
         <DrawerTitle className="sr-only">{title}</DrawerTitle>
