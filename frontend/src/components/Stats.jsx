@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
-import { api } from '../api/api'
+import { useState, useEffect } from 'react'
+import { useReport } from '../hooks/useReports'
 import { fmtShort, scaledFontSize } from '../utils/format'
 import { MONTHS_NOM, MONTHS_GEN, MONTHS_SHORT } from '../utils/months'
 import { plural } from '../utils/plural'
@@ -24,17 +24,12 @@ function getDaysInMonth(month, year) {
   return new Date(year, month, 0).getDate()
 }
 
-export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRevision }) {
+export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRevision, reports, onRefresh }) {
   const now = new Date()
   const [month, setMonth] = useState(now.getMonth() + 1)
   const [year, setYear] = useState(now.getFullYear())
-  const [response, setResponse] = useState(null)
-  const request = useRef(null)
-  const statsKey = `${month}:${year}:${summaryRevision}`
-  const currentResponse = response?.key === statsKey ? response : null
-  const stats = currentResponse?.data ?? null
-  const loading = !currentResponse || currentResponse.loading
-  const error = currentResponse?.error
+  const { data: stats, error, retry: loadStats } = useReport(reports, 'getAnalytics', month, year)
+  const loading = !stats && !error
   const [detailDay, setDetailDay] = useState(null) // drill-down: selected day number
   const [drill, setDrill] = useState(null) // drill-down: { kind: 'group', key } | { kind: 'large' }
   const [view, setView] = useState('bars') // 'bars' (default) | 'year' (contribution grid)
@@ -44,27 +39,6 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
   const [yearSel, setYearSel] = useState(null) // tap-pinned cell in year grid (touch)
   const [trendSel, setTrendSel] = useState(null) // pinned month index in the trend
   const [trendHover, setTrendHover] = useState(null) // hovered month index in the trend
-
-  const loadStats = useCallback(async () => {
-    request.current?.abort()
-    const controller = new AbortController()
-    request.current = controller
-    setResponse({ key: statsKey, data: null, loading: true, error: null })
-    try {
-      const data = await api.getAnalytics(month, year, { signal: controller.signal })
-      if (!data?.insights || !Array.isArray(data.year_daily) || !Array.isArray(data.trend) || data.trend.length !== 6) {
-        throw new Error('Сервер вернул неполную статистику')
-      }
-      if (!controller.signal.aborted) setResponse({ key: statsKey, data, loading: false, error: null })
-    } catch (error) {
-      if (!controller.signal.aborted) setResponse({ key: statsKey, data: null, loading: false, error: error.message })
-    }
-  }, [month, year, statsKey])
-
-  useEffect(() => {
-    loadStats()
-    return () => request.current?.abort()
-  }, [loadStats])
 
   // A mutation refreshes aggregates and closes details based on the old snapshot.
   useEffect(() => {
@@ -355,7 +329,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
             {/* ── Left rail: the figures ── */}
             <div className="flex flex-col gap-5 min-w-0">
               <div
-                className="hero relative overflow-hidden animate-fade-in"
+                className="hero relative overflow-hidden"
                 style={{
                   background: 'var(--hero-bg)',
                   border: '1px solid var(--hero-border)',
@@ -377,7 +351,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                   >
                     {loading
                       ? <span className="skeleton inline-block align-middle h-9 w-44" />
-                      : stats ? <><CountUp key={statsKey} value={stats.currentmonth} format={fmtShort} /> ₽</> : <span>— ₽</span>}
+                      : stats ? <>{fmtShort(stats.currentmonth)} ₽</> : <span>— ₽</span>}
                   </div>
                   {delta !== null && (
                     <div className="flex items-center gap-2 mt-3">
@@ -593,12 +567,12 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
   /* ── Mobile ───────────────────────────────────────────────── */
   return (
     <div className="relative flex flex-col flex-1 min-h-0">
-    <PullToRefresh onRefresh={loadStats} className="flex flex-col flex-1 min-h-0 overflow-y-auto">
+    <PullToRefresh onRefresh={onRefresh} className="flex flex-col flex-1 min-h-0 overflow-y-auto">
       {/* Navy header runs under the translucent status bar, like the home screen.
           Swipe left/right on it to change month. */}
       <header
         {...swipe}
-        className="mesh hero on-navy flex-shrink-0 pb-12 text-white animate-fade-in"
+        className="mesh hero on-navy flex-shrink-0 pb-12 text-white"
         style={{
           ...swipe.style,
           paddingTop: 'calc(env(safe-area-inset-top) + 18px)',
@@ -635,7 +609,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
           >
             {loading
               ? <span className="inline-block align-middle h-9 w-40 rounded-xl bg-white/15" />
-              : stats ? <><CountUp key={statsKey} value={stats.currentmonth} format={fmtShort} /> ₽</> : <span>— ₽</span>}
+              : stats ? <>{fmtShort(stats.currentmonth)} ₽</> : <span>— ₽</span>}
           </div>
           {delta !== null && (
             <div className="flex items-center gap-2 mt-2.5">

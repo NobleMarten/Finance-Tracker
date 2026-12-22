@@ -57,13 +57,13 @@ export function useTransactions() {
     cacheSet(CACHE_KEY, { items: next.items, nextCursor: next.nextCursor })
   }, [])
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (initial = false) => {
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
     const version = ++generation.current
     setRefreshing(true)
-    setSummaryRevision(value => value + 1)
+    if (!initial) setSummaryRevision(value => value + 1)
     setLoadingMore(false)
     setError(null)
     setMoreError(null)
@@ -119,10 +119,13 @@ export function useTransactions() {
 
   useEffect(() => {
     mounted.current = true
-    load()
+    // Skip the discarded StrictMode mount, including its network request.
+    let active = true
+    queueMicrotask(() => { if (active) load(true) })
     return () => {
+      active = false
       mounted.current = false
-      ++generation.current
+      generation.current += 1
       request.current?.abort()
       request.current = null
     }
@@ -178,6 +181,6 @@ export function useTransactions() {
     historyReady: page.ready,
     loading: refreshing && page.items.length === 0,
     refreshing, loadingMore, error, moreError,
-    add, update, remove, refresh: load, loadMore,
+    add, update, remove, refresh: () => load(), loadMore,
   }
 }

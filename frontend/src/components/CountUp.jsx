@@ -8,7 +8,7 @@ function easeOutExpo(t) {
 
 /**
  * Animates a number from its previously displayed value to `value`, formatting
- * each frame with `format`. First mount counts up from 0. Re-animates whenever
+ * each frame with `format`. First mount shows the exact value. Re-animates whenever
  * `value` changes (e.g. switching month / period). Respects reduced motion.
  *
  * Renders only the formatted number (no wrapper) — place suffixes like " ₽"
@@ -16,8 +16,8 @@ function easeOutExpo(t) {
  */
 export default function CountUp({ value, format = String, duration = 800 }) {
   const reduced = usePrefersReducedMotion()
-  const [display, setDisplay] = useState(0)
-  const displayRef = useRef(0)
+  const [display, setDisplay] = useState(value)
+  const displayRef = useRef(value)
   const rafRef = useRef(0)
 
   useEffect(() => {

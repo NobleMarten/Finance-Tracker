@@ -17,8 +17,7 @@ export default function BottomNav({ screen, onNavigate, onAdd }) {
     <nav
       aria-label="Основная навигация"
       className="absolute left-1/2 z-40 -translate-x-1/2"
-      // Tuned on iPhone with Web Inspector.
-      style={{ bottom: '20px' }}
+      style={{ bottom: 'max(20px, env(safe-area-inset-bottom))', touchAction: 'manipulation' }}
     >
       <div className="flex items-center gap-1 rounded-full bg-card p-1.5 shadow-float ring-1 ring-black/[0.04]">
         <NavBtn item={home} active={screen === home.screen} onClick={() => onNavigate(home.screen)} />
@@ -45,7 +44,7 @@ function NavBtn({ item: { label, Icon }, active, onClick }) {
       aria-label={label}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex h-12 w-12 items-center justify-center rounded-full transition-colors duration-200 active:scale-90',
+        'flex h-12 w-12 items-center justify-center rounded-full active:scale-90',
         active ? 'bg-primary/[0.07] text-primary' : 'text-foreground/40 hover:text-foreground/70',
       )}
     >

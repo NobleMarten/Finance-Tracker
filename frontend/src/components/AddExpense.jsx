@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState } from 'react'
 import { todayInput } from '../utils/date'
 import DateChip from './DateChip'
 import { parseAmount } from '../utils/expenseAmount'
@@ -11,7 +11,6 @@ export default function AddExpense({ onAdd, initialDate, initialAmount, initialD
   const [desc, setDesc] = useState(initialDesc ?? '')
   const [date, setDate] = useState(() => initialDate ?? todayInput())
   const [busy, setBusy] = useState(false)
-  const amountRef = useRef(null)
 
   const today = todayInput()
   const backdated = date !== today
@@ -40,7 +39,6 @@ export default function AddExpense({ onAdd, initialDate, initialAmount, initialD
       desktop={desktop}
       title="Новый расход"
       amt={amt}
-      amountRef={amountRef}
       onAmount={setAmt}
       desc={desc}
       onDesc={setDesc}
@@ -54,7 +52,6 @@ export default function AddExpense({ onAdd, initialDate, initialAmount, initialD
           onChange={setDate}
           changed={backdated}
           onReset={() => setDate(today)}
-          onAfterClose={() => amountRef.current?.focus({ preventScroll: true })}
         />
       }
     />

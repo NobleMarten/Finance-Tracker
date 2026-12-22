@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { toDateInput } from '../utils/date'
 import DateChip from './DateChip'
 import { parseAmount } from '../utils/expenseAmount'
@@ -13,7 +13,6 @@ export default function EditExpense({ expense, onUpdate, onDelete, desktop = fal
   const [date, setDate] = useState(originalDate)
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const amountRef = useRef(null)
 
   // Взведённое подтверждение само снимается: иначе оно останется висеть, и
   // следующее касание — уже с другим намерением — удалит трату.
@@ -95,7 +94,6 @@ export default function EditExpense({ expense, onUpdate, onDelete, desktop = fal
         </button>
       )}
       amt={amt}
-      amountRef={amountRef}
       onAmount={setAmt}
       desc={desc}
       onDesc={setDesc}
@@ -110,7 +108,6 @@ export default function EditExpense({ expense, onUpdate, onDelete, desktop = fal
           changed={dateChanged}
           onReset={() => setDate(originalDate)}
           resetLabel="Вернуть"
-          onAfterClose={() => amountRef.current?.focus({ preventScroll: true })}
         />
       }
     />

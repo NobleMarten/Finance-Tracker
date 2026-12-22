@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { fmtShort } from '../utils/format'
 import { MAX_AMOUNT, parseAmount } from '../utils/expenseAmount'
 import Numpad from './Numpad'
@@ -6,9 +6,11 @@ import { Button } from './ui/button'
 import { cn } from '@/lib/utils'
 
 export default function ExpenseForm({
-  title, headerExtra, amt, onAmount, amountRef, desc, onDesc, dateChip,
+  title, headerExtra, amt, onAmount, desc, onDesc, dateChip,
   ready, busy, onSubmit, submitLabel, desktop = false,
 }) {
+  const descriptionRef = useRef(null)
+  const [typing, setTyping] = useState(false)
   const [editing, setEditing] = useState(false)
   const errorId = useId()
   const amount = parseAmount(amt)
@@ -22,9 +24,29 @@ export default function ExpenseForm({
   const text = editing || !amount ? amt : fmtShort(amount)
   const size = text.length > 11 ? 28 : text.length > 8 ? 34 : 44
 
+  // Some mobile keyboards dismiss without blurring the input. Observe only
+  // the return to full height, leaving viewport panning and zoom to Safari.
   useEffect(() => {
-    amountRef.current?.focus({ preventScroll: true })
-  }, [amountRef])
+    if (!typing || desktop) return
+    const viewport = window.visualViewport
+    let covered = false
+    const check = () => {
+      if (!viewport || viewport.scale !== 1) return
+      const gap = window.innerHeight - viewport.height
+      if (gap > 120) covered = true
+      if (covered && gap < 50) descriptionRef.current?.blur()
+    }
+    const hide = () => {
+      if (document.hidden) descriptionRef.current?.blur()
+    }
+    check()
+    viewport?.addEventListener('resize', check)
+    document.addEventListener('visibilitychange', hide)
+    return () => {
+      viewport?.removeEventListener('resize', check)
+      document.removeEventListener('visibilitychange', hide)
+    }
+  }, [typing, desktop])
 
   const press = (key) => {
     if (busy) return
@@ -46,7 +68,7 @@ export default function ExpenseForm({
           <span className="block text-[12px] font-semibold text-muted-foreground">Сумма в рублях</span>
           <span className="mt-1 flex items-center justify-center gap-1.5 font-semibold leading-tight tracking-[-0.03em] tabular-nums" style={{ fontSize: size }}>
             <input
-              ref={amountRef}
+              data-expense-amount=""
               type="text"
               inputMode="none"
               autoComplete="off"
@@ -65,24 +87,41 @@ export default function ExpenseForm({
                 }
               }}
               className="min-w-0 rounded-md bg-transparent text-center placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-              style={{ width: (Math.max(1, text.length) + 0.25) + 'ch' }}
+              style={{ caretColor: desktop ? undefined : 'transparent', width: (Math.max(1, text.length) + 0.25) + 'ch' }}
             />
             <span aria-hidden="true" className="text-muted-foreground">₽</span>
           </span>
         </label>
         {error && <p id={errorId} role="alert" className="mt-1 text-center text-sm font-medium text-red-800">{error}</p>}
 
-        <input
-          value={desc}
-          onChange={e => onDesc(e.target.value)}
-          placeholder="На что? (необязательно)"
-          aria-label="Описание"
-          className="mt-4 h-12 w-full rounded-xl bg-card px-4 text-base font-medium shadow-soft outline-none ring-1 ring-black/[0.03] placeholder:font-normal placeholder:text-muted-foreground focus:ring-2 focus:ring-primary"
-        />
+        <div className="relative mt-4">
+          <input
+            ref={descriptionRef}
+            value={desc}
+            onChange={e => onDesc(e.target.value)}
+            onFocus={() => setTyping(!desktop)}
+            onBlur={() => setTyping(false)}
+            onKeyDown={e => {
+              if (!desktop && e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur()
+            }}
+            enterKeyHint="done"
+            placeholder="На что? (необязательно)"
+            aria-label="Описание"
+            className={cn('h-12 w-full rounded-xl bg-card px-4 text-base font-medium shadow-soft outline-none ring-1 ring-black/[0.03] placeholder:font-normal placeholder:text-muted-foreground focus:ring-2 focus:ring-primary', typing && 'pr-20')}
+          />
+          {typing && (
+            <button type="button" className="absolute inset-y-0 right-0 px-3 text-sm font-semibold text-primary"
+              onPointerDown={e => e.preventDefault()} onClick={() => descriptionRef.current?.blur()}>
+              Готово
+            </button>
+          )}
+        </div>
 
         {dateChip}
 
-        <div className="mt-4"><Numpad onPress={press} /></div>
+        <div className={cn('mt-4', typing && 'invisible')} inert={typing ? '' : undefined}>
+          <Numpad onPress={press} />
+        </div>
 
         <Button
           type="button"
