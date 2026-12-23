@@ -1,3 +1,4 @@
+import { haptic } from '../lib/haptics'
 import { useState } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { todayInput, yesterdayInput } from '../utils/date'
@@ -29,7 +30,7 @@ export default function AddExpense({
     setBusy(true)
     try {
       await onAdd({ amount, description: desc, date })
-      navigator.vibrate?.(30)
+      haptic('success')
       setAmt('')
       setDesc('')
       setDate(today)
@@ -42,7 +43,7 @@ export default function AddExpense({
 
   const applyRepeat = () => {
     if (!repeatSuggestion || busy) return
-    navigator.vibrate?.(10)
+    haptic()
     setAmt(String(repeatSuggestion.amount))
     setDesc(repeatSuggestion.description || '')
   }

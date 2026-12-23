@@ -4,49 +4,32 @@
  * (`ui.row` in `frontend/elyx/QuietGlass/ui.elyx`).
  */
 
+// Match word starts so «раф» does not match «штраф» and «чай» does not
+// match «случайная». Specific services take precedence over store names.
+function category(key, color, pattern) {
+  return {
+    key, fg: color, bg: color + '19', border: color + '11',
+    re: new RegExp(`(?:^|[^a-zа-яё])(?:${pattern})`, 'i'),
+  }
+}
+
 const CATEGORIES = [
-  {
-    key: 'coffee',
-    fg: '#e6ba89',
-    bg: 'rgba(230, 186, 137, 0.098)',
-    border: 'rgba(230, 186, 137, 0.067)',
-    re: /(кофе|кофейн|кафе|латте|капучино|эспрессо|раф|матча|чай|coffee|cafe|starbucks|surf)/i,
-  },
-  {
-    key: 'groceries',
-    fg: '#7fd9b2',
-    bg: 'rgba(127, 217, 178, 0.098)',
-    border: 'rgba(127, 217, 178, 0.067)',
-    re: /(вкусвилл|продукт|пят[её]рочк|перекр[её]ст|магнит|лента|дикси|ашан|самокат|лавка|супермаркет|магазин|овощ|фрукт|хлеб|молоко|grocer)/i,
-  },
-  {
-    key: 'transit',
-    fg: '#8fbaf9',
-    bg: 'rgba(143, 186, 249, 0.098)',
-    border: 'rgba(143, 186, 249, 0.067)',
-    re: /(метро|поезд|электричк|мцд|мцк|автобус|трамвай|троллейбус|тройк|проезд|транспорт|ржд|аэроэкспресс|metro|train)/i,
-  },
-  {
-    key: 'dining',
-    fg: '#e6a698',
-    bg: 'rgba(230, 166, 152, 0.098)',
-    border: 'rgba(230, 166, 152, 0.067)',
-    re: /(ужин|обед|завтрак|еда|ресторан|бургер|пицц|суши|ролл|столов|шаурм|доставка|бизнес-ланч|ланч|dinner|lunch|food)/i,
-  },
-  {
-    key: 'taxi',
-    fg: '#c8acfc',
-    bg: 'rgba(200, 172, 252, 0.098)',
-    border: 'rgba(200, 172, 252, 0.067)',
-    re: /(такси|яндекс\s*go|uber|ситимобил|бензин|азс|парковк|каршеринг|мойк|авто|taxi)/i,
-  },
-  {
-    key: 'shopping',
-    fg: '#c8acfc',
-    bg: 'rgba(200, 172, 252, 0.098)',
-    border: 'rgba(200, 172, 252, 0.067)',
-    re: /(кроссовк|одежд|обув|покупк|книг|озон|ozon|wb|wildberries|маркет|спорт|аптек|косметик|подар|shop)/i,
-  },
+  category('subscription', '#bca8ff', 'подписк|яндекс плюс|кинопоиск|spotify|netflix|icloud|youtube premium|apple music'),
+  category('cinema', '#ffac90', 'кино|фильм|cinema|imax'),
+  category('entertainment', '#ed9fcc', 'театр|концерт|выставк|музей|развлеч|боулинг|квест|аттракцион|steam|игры'),
+  category('pharmacy', '#79d8d1', 'аптек|лекарств|таблетк|витамин|pharmacy'),
+  category('health', '#ff99a7', 'врач|клиник|стоматолог|анализы|медицин'),
+  category('clothing', '#d2abff', 'одежд|футболк|джинс|брюк|куртк|платье|рубашк|свитер|худи'),
+  category('fitness', '#a7d588', 'спортзал|фитнес|тренировк|бассейн|абонемент в зал'),
+  category('books', '#eabc84', 'книг|учебник|учёб|обучени|курс по'),
+  category('home', '#90c6eb', 'квартплат|аренда квартир|жкх|коммунал|электроэнерг'),
+  category('mobile', '#8ccff3', 'интернет|мобильная связь|телефон|мтс|мегафон|билайн'),
+  category('coffee', '#e6ba89', 'кофе|кафе|латте|капучино|эспрессо|раф|матча|чай|coffee|cafe|starbucks|surf'),
+  category('groceries', '#7fd9b2', 'вкусвилл|продукт|пят[её]рочк|перекр[её]ст|магнит|лента|дикси|ашан|самокат|лавка|супермаркет|магазин|овощ|фрукт|хлеб|молоко|grocer'),
+  category('transit', '#8fbaf9', 'метро|поезд|электричк|мцд|мцк|автобус|трамвай|троллейбус|тройк|проезд|транспорт|маршрутк|ржд|аэроэкспресс|metro|train'),
+  category('dining', '#e6a698', 'ужин|обед|завтрак|еда|ресторан|бургер|пицц|суши|ролл|столов|шаурм|доставка|бизнес-ланч|ланч|dinner|lunch|food'),
+  category('taxi', '#c8acfc', 'такси|яндекс\\s*go|uber|ситимобил|бензин|азс|парковк|каршеринг|мойк|авто|taxi'),
+  category('shopping', '#c8acfc', 'кроссовк|обув|покупк|озон|ozon|wb|wildberries|маркет|спорт|косметик|подар|shop'),
 ]
 
 const NEUTRAL = {

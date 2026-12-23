@@ -1,3 +1,5 @@
+import { useChartEntrance } from '../hooks/useChartEntrance'
+import { haptic } from '../lib/haptics'
 import { useState, useEffect } from 'react'
 import { useReport } from '../hooks/useReports'
 import { useDisplay } from '../context/DisplayContext'
@@ -6,6 +8,7 @@ import { MONTHS_NOM, MONTHS_GEN, MONTHS_SHORT } from '../utils/months'
 import { plural } from '../utils/plural'
 import { usePrefersReducedMotion } from '../hooks/useReducedMotion'
 import MoneyAmount from './MoneyAmount'
+import AnimatedTotal from './AnimatedTotal'
 import PullToRefresh from './PullToRefresh'
 import DayDetail from './DayDetail'
 import YearHeatmap from './YearHeatmap'
@@ -62,8 +65,10 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
     setTrendSel(null); setTrendHover(null)
   }
 
-  const toggleYearSel = (cell) =>
+  function toggleYearSel(cell) {
+    haptic()
     setYearSel(p => (p && p.month === cell.month && p.day === cell.day ? null : cell))
+  }
 
   function prevMonth() {
     setDetailDay(null); setDrill(null); clearChartSel()
@@ -80,7 +85,12 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
 
   const swipe = useSwipeNav({ onPrev: prevMonth, onNext: isCurrentMonth ? null : nextMonth })
 
-  function changeView(v) { setView(v); clearChartSel() }
+  function changeView(v) {
+    if (v === view) return
+    haptic()
+    setView(v)
+    clearChartSel()
+  }
 
   function goToDate(y, m, d) {
     clearChartSel(); setDrill(null)
@@ -92,7 +102,10 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
     setYear(y); setMonth(m)
   }
 
-  const toggleSel = (day) => setChartSel(p => (p === day ? null : day))
+  function toggleSel(day) {
+    haptic()
+    setChartSel(p => (p === day ? null : day))
+  }
 
   const maxDay = isCurrentMonth ? now.getDate() : getDaysInMonth(month, year)
 
@@ -146,10 +159,13 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
   const trendMax = Math.max(...trendData.map(m => m.amount), trendForecast, 1)
   const trendActive = trendHover ?? trendSel
   const trendItem = trendActive != null ? trendData[trendActive] : null
-  const toggleTrendSel = (i) => setTrendSel(p => (p === i ? null : i))
+  function toggleTrendSel(i) {
+    haptic()
+    setTrendSel(p => (p === i ? null : i))
+  }
 
   const delta =
-    stats && stats.prevmonth > 0
+    !hidden && stats && stats.prevmonth > 0
       ? Math.round(((stats.currentmonth - stats.prevmonth) / stats.prevmonth) * 100)
       : null
 
@@ -237,13 +253,13 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
         summaryRevision={summaryRevision}
         total={group.sum}
         count={group.count}
-        figures={[
+        figures={hidden ? [] : [
           { label: 'Раз', value: `×${group.count}` },
           { label: 'В среднем', value: formatPlain(Math.round(group.sum / group.count)) },
           { label: 'От месяца', value: `${total > 0 ? Math.round(group.sum / total * 100) : 0}%` },
         ]}
         note={`В ${group.days} ${plural(group.days, 'день', 'дня', 'дней')}.`}
-        strip={{ daysInMonth, today: isCurrentMonth ? now.getDate() : null, daily: group.daily }}
+        strip={hidden ? null : { daysInMonth, today: isCurrentMonth ? now.getDate() : null, daily: group.daily }}
         onEdit={onEdit}
         onClose={() => setDrill(null)}
       />
@@ -258,8 +274,8 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
         summaryRevision={summaryRevision}
         total={large.sum}
         count={large.count}
-        shareOf={total}
-        figures={[
+        shareOf={hidden ? null : total}
+        figures={hidden ? [] : [
           { label: 'Доля месяца', value: `${large.share}%` },
           { label: 'Без них', value: formatPlain(total - large.sum) },
         ]}
@@ -329,13 +345,13 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                   {loading
                     ? <span className="skeleton inline-block h-9 w-44 align-middle" />
                     : stats
-                      ? <MoneyAmount rub={stats.currentmonth} />
-                      : <span>— ₽</span>}
+                      ? <AnimatedTotal rub={stats.currentmonth} revision={reports.revision} />
+                      : <span>—</span>}
                 </div>
                 {delta !== null && (
                   <div className="mt-3 flex items-center gap-2">
                     <span
-                      className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                      className="rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
                       style={{
                         background: delta > 0 ? 'var(--danger-soft)' : 'var(--success-soft)',
                         color: delta > 0 ? 'var(--danger)' : 'var(--success)',
@@ -380,13 +396,13 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                               </span>
                             </div>
                             <div className="flex flex-shrink-0 items-center gap-2 pl-2">
-                              <span className="text-[12px] text-[var(--qg-quiet)]">{pct}%</span>
+                              {!hidden && <span className="text-[12px] text-[var(--qg-quiet)]">{pct}%</span>}
                               <span className="whitespace-nowrap text-[14px] font-semibold tracking-[-0.01em] text-[var(--qg-primary)]">
                                 <MoneyAmount rub={exp.amount} />
                               </span>
                             </div>
                           </div>
-                          <ProgressBar pct={pct} index={i} />
+                          {!hidden && <ProgressBar pct={pct} index={i} />}
                         </div>
                       )
                     })}
@@ -411,10 +427,11 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
 
               {stats && !loading && (
                 <>
+                  {!hidden && <>
                   <Panel
                     className="animate-fade-in"
                     icon={view === 'bars' ? ChartColumn : Grid3x3}
-                    title={view === 'bars' ? 'Траты по дням' : `За год · ${year}`}
+                    title={view === 'bars' ? 'Траты по дням' : `Карта трат · ${year}`}
                     action={
                       <div className="flex items-center gap-3">
                         {view === 'bars' ? (
@@ -463,7 +480,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                           barH={200}
                           maxBar={24}
                           maxGap={9}
-                          labelSize={11}
+                          labelSize={13}
                           scrollable={false}
                         />
                       ) : (
@@ -488,7 +505,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                       trendItem && trendItem.amount > 0 ? (
                         <ValuePill
                           onClick={() => goToMonth(trendItem.year, trendItem.month)}
-                          label={`${trendItem.label} ${trendItem.year}${trendActive === trendPartial ? ' · пока' : ''}`}
+                          label={`${trendItem.label} ${trendItem.year}`}
                           amount={trendItem.amount}
                           aria={`Открыть ${trendItem.label} ${trendItem.year}`}
                         />
@@ -510,6 +527,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                       />
                     </div>
                   </Panel>
+                  </>}
 
                   <div className="grid grid-cols-1 items-start gap-5 min-[1300px]:grid-cols-2">
                     <Panel icon={Hash} title="Месяц в цифрах" className="animate-fade-in delay-3">
@@ -552,16 +570,16 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
           className="px-[19px]"
           style={{
             paddingTop: 'calc(env(safe-area-inset-top) + 14px)',
-            paddingBottom: 'calc(env(safe-area-inset-bottom) + 98px)',
+            paddingBottom: 'var(--dock-clearance)',
           }}
         >
           {/* Header + month navigation */}
           <header {...swipe} style={swipe.style} className="mb-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[var(--qg-primary)]">
                 Статистика
               </h1>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 max-[369px]:w-full max-[369px]:justify-between">
                 <button
                   type="button"
                   onClick={prevMonth}
@@ -597,13 +615,13 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                 {loading
                   ? <span className="skeleton inline-block h-9 w-40 align-middle" />
                   : stats
-                    ? <MoneyAmount rub={stats.currentmonth} />
-                    : <span>— ₽</span>}
+                    ? <AnimatedTotal rub={stats.currentmonth} revision={reports.revision} />
+                    : <span>—</span>}
               </div>
               {delta !== null && (
                 <div className="mt-2.5 flex items-center gap-2">
                   <span
-                    className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                    className="rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
                     style={{
                       background: delta > 0 ? 'var(--danger-soft)' : 'var(--success-soft)',
                       color: delta > 0 ? 'var(--danger)' : 'var(--success)',
@@ -644,9 +662,9 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
           {stats && !loading && (
             <div className="flex flex-col gap-3.5">
               {/* Daily bars / yearly heatmap */}
-              <SectionCard
+              {!hidden && <SectionCard
                 icon={view === 'bars' ? ChartColumn : Grid3x3}
-                title={view === 'bars' ? 'Траты по дням' : 'За год'}
+                title={view === 'bars' ? 'Траты по дням' : 'Карта трат'}
                 meta={view === 'year' ? String(year) : null}
                 action={
                   <div className="flex gap-0.5 rounded-[11px] border border-white/[0.1] bg-white/[0.04] p-0.5">
@@ -709,7 +727,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                     />
                   </>
                 )}
-              </SectionCard>
+              </SectionCard>}
 
               {/* 2×2 Stat cards */}
               <div className="grid grid-cols-2 gap-3">
@@ -755,13 +773,13 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                           </span>
                         </div>
                         <div className="flex flex-shrink-0 items-center gap-2 pl-2">
-                          <span className="text-[12px] text-[var(--qg-quiet)]">{pct}%</span>
+                          {!hidden && <span className="text-[12px] text-[var(--qg-quiet)]">{pct}%</span>}
                           <span className="whitespace-nowrap text-[15px] font-semibold tracking-[-0.01em] text-[var(--qg-primary)]">
                             <MoneyAmount rub={exp.amount} />
                           </span>
                         </div>
                       </div>
-                      <ProgressBar pct={pct} index={i} />
+                      {!hidden && <ProgressBar pct={pct} index={i} />}
                     </div>
                   )
                 })}
@@ -776,22 +794,22 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                 </SectionCard>
               )}
 
-              <SectionCard
+              {!hidden && <SectionCard
                 icon={CalendarRange}
                 title="Последние 6 месяцев"
-                action={
-                  trendItem && trendItem.amount > 0 ? (
+              >
+                <div className="mb-3 flex min-h-7 items-center justify-end">
+                  {trendItem && trendItem.amount > 0 ? (
                     <ValuePill
                       onClick={() => goToMonth(trendItem.year, trendItem.month)}
-                      label={`${trendItem.label}${trendActive === trendPartial ? ' (пока)' : ''}`}
+                      label={trendItem.label}
                       amount={trendItem.amount}
                       aria={`Открыть ${trendItem.label} ${trendItem.year}`}
                     />
                   ) : (
                     <Hint>нажмите на месяц</Hint>
-                  )
-                }
-              >
+                  )}
+                </div>
                 <MonthlyTrend
                   data={trendData}
                   avg={trendAvg}
@@ -802,7 +820,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                   onSelect={toggleTrendSel}
                   onHover={setTrendHover}
                 />
-              </SectionCard>
+              </SectionCard>}
             </div>
           )}
         </div>
@@ -837,7 +855,7 @@ function ViewBtn({ active, onClick, label, children }) {
       onClick={onClick}
       aria-label={label}
       aria-pressed={active}
-      className="flex h-7 w-7 items-center justify-center rounded-[8px] transition-colors active:scale-95"
+      className="flex h-9 w-9 items-center justify-center rounded-[8px] transition-colors active:scale-95"
       style={{
         background: active ? 'var(--accent-soft)' : 'transparent',
         color: active ? 'var(--qg-accent)' : 'var(--qg-quiet)',
@@ -867,7 +885,7 @@ function ValuePill({ onClick, label, amount, aria }) {
 }
 
 function Hint({ children }) {
-  return <span className="text-[11px] text-white/40">{children}</span>
+  return <span className="text-[12px] font-medium text-[var(--qg-quiet)]">{children}</span>
 }
 
 function DesktopChartSkeleton() {
@@ -935,10 +953,10 @@ function EmptyState({ isCurrentMonth, monthName, onAddExpense }) {
 
 function BarChart({
   data, maxAmount, active, month, onSelect, onHover, onOpen, avg = 0, avgLabel = '',
-  plotW = 280, barH = 82, maxBar = 12, maxGap = 3, labelSize = 9, scrollable = true,
+  plotW = 280, barH = 94, maxBar = 12, maxGap = 3, labelSize = 12, scrollable = true,
 }) {
-  const reduced = usePrefersReducedMotion()
-  const [animated, setAnimated] = useState(false)
+  const chart = useChartEntrance()
+  const { formatPlain } = useDisplay()
   const BAR_H = barH
   const slot = Math.floor(plotW / Math.max(data.length, 1))
   const barWidth = Math.max(4, Math.min(maxBar, slot - 2))
@@ -949,29 +967,22 @@ function BarChart({
   const gradActiveId = 'qg-bar-active'
   const dayProps = useChartDays(data.filter(d => d.amount > 0).map(d => d.day), (_, day) => onOpen(day))
 
-  useEffect(() => {
-    if (reduced) { setAnimated(true); return }
-    setAnimated(false)
-    const id = setTimeout(() => setAnimated(true), 30)
-    return () => clearTimeout(id)
-  }, [month, reduced])
-
   const showAvg = avg > 0 && avg <= maxAmount
 
   return (
     <div>
-      <div style={{ overflowX: scrollable ? 'auto' : 'visible' }}>
+      <div ref={chart} style={{ overflowX: scrollable ? 'auto' : 'visible' }}>
         <svg
           viewBox={`0 0 ${svgW} ${BAR_H + labelSize * 2.25}`}
           width="100%"
           style={{ display: 'block', minWidth: scrollable ? Math.min(totalW, plotW) : 0, overflow: 'visible' }}
           role="group"
-          aria-label={`Траты по дням, максимум ${fmtShort(maxAmount)} ₽. Стрелки выбирают день, Enter открывает операции.`}
+          aria-label={`Траты по дням, максимум ${formatPlain(maxAmount)}. Стрелки выбирают день, Enter открывает операции.`}
         >
           <defs>
             <linearGradient id={gradDormantId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--qg-barMid)" stopOpacity="0.88" />
-              <stop offset="100%" stopColor="var(--qg-barEnd)" stopOpacity="0.4" />
+              <stop offset="0%" stopColor="var(--qg-barMid)" stopOpacity="0.96" />
+              <stop offset="100%" stopColor="var(--qg-barEnd)" stopOpacity="0.68" />
             </linearGradient>
             <linearGradient id={gradActiveId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="var(--qg-barLight)" />
@@ -990,12 +1001,13 @@ function BarChart({
             const fullBarH = d.amount > 0 ? Math.max(4, (d.amount / maxAmount) * BAR_H) : 2
             const x = i * (barWidth + gap)
             const isActive = d.day === active
+            const nearSelection = active && Math.abs(d.day - active) * (barWidth + gap) < labelSize * 1.65
             const hasData = d.amount > 0
-            const delay = i * 0.01
+            const delay = i * 7
 
             return (
               <g
-                key={d.day}
+                key={`${month}-${d.day}`}
                 {...(hasData && dayProps(d.day, month, d.day, d.amount))}
                 onMouseEnter={() => hasData && onHover?.(d.day)}
                 onMouseLeave={() => onHover?.(null)}
@@ -1012,23 +1024,18 @@ function BarChart({
                     height={fullBarH}
                     rx={Math.min(3, barWidth / 2)}
                     fill={!hasData ? 'rgba(255,255,255,0.07)' : isActive ? `url(#${gradActiveId})` : `url(#${gradDormantId})`}
-                    style={{
-                      transformOrigin: '0px 0px',
-                      transform: animated ? 'scaleY(1)' : 'scaleY(0)',
-                      transition: reduced
-                        ? 'fill 0.12s'
-                        : `transform 0.42s cubic-bezier(0.34,1.2,0.64,1) ${delay}s, fill 0.12s`,
-                    }}
+                    className={hasData ? 'qg-bar' : undefined}
+                    style={{ transformOrigin: '0px 0px', '--delay': `${delay}ms` }}
                   />
                 </g>
 
-                {(d.day === 1 || d.day % 5 === 0 || isActive) && (
+                {(isActive || (!nearSelection && (d.day === 1 || d.day % 5 === 0))) && (
                   <text
-                    x={x + barWidth / 2}
+                    x={Math.min(svgW - labelSize * 0.65, Math.max(labelSize / 2, x + barWidth / 2))}
                     y={BAR_H + labelSize * 1.75}
                     textAnchor="middle"
                     fontSize={labelSize}
-                    fontWeight={isActive ? 700 : 500}
+                    fontWeight={isActive ? 700 : 600}
                     fill={isActive ? 'var(--qg-accent)' : 'var(--qg-quiet)'}
                   >
                     {d.day}
@@ -1044,9 +1051,9 @@ function BarChart({
               y1={BAR_H - (avg / maxAmount) * BAR_H}
               x2={svgW}
               y2={BAR_H - (avg / maxAmount) * BAR_H}
-              stroke="rgba(255,255,255,0.34)"
-              strokeWidth={labelSize > 9 ? 1 : 0.7}
-              strokeDasharray={labelSize > 9 ? '5 4' : '3 2.5'}
+              stroke="rgba(255,255,255,0.52)"
+              strokeWidth={1}
+              strokeDasharray="5 4"
               pointerEvents="none"
             />
           )}
@@ -1055,7 +1062,7 @@ function BarChart({
 
       {/* Placed below the SVG track so the label never overlaps tall rightmost bars */}
       {showAvg && (
-        <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[var(--qg-quiet)]">
+        <div className="mt-2 flex items-center gap-1.5 text-[12px] text-[var(--qg-quiet)]">
           <span className="w-3 border-t border-dashed border-white/35" />
           <span>среднее · {avgLabel}</span>
         </div>
@@ -1066,9 +1073,9 @@ function BarChart({
 
 function StatCard({ icon: Icon, label, value, isMoney = true, sub, subTitle, accent = false }) {
   return (
-    <div className={`flex flex-col p-4 ${accent ? 'qg-ribbon' : 'qg-glass-card'}`}>
-      <div className={`mb-2 flex items-start gap-1.5 text-[12px] font-semibold leading-tight ${accent ? 'text-white/85' : 'text-[var(--qg-secondary)]'}`}>
-        {Icon && <Icon className="mt-px h-3.5 w-3.5 flex-shrink-0 text-[var(--qg-accent)]" strokeWidth={2.2} />}
+    <div className={`flex min-w-0 flex-col p-4 max-[359px]:p-3 ${accent ? 'qg-ribbon' : 'qg-glass-card'}`}>
+      <div className={`mb-2 flex items-start gap-1.5 text-[12px] font-semibold leading-tight ${accent ? 'text-white' : 'text-[var(--qg-secondary)]'}`}>
+        {Icon && <Icon className={`mt-px h-3.5 w-3.5 flex-shrink-0 ${accent ? 'text-white' : 'text-[var(--qg-accent)]'}`} strokeWidth={2.2} />}
         <span>{label}</span>
       </div>
       <div
@@ -1079,7 +1086,7 @@ function StatCard({ icon: Icon, label, value, isMoney = true, sub, subTitle, acc
       </div>
       {sub && (
         <div
-          className={`mt-1.5 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] leading-snug ${accent ? 'text-white/75' : 'text-[var(--qg-quiet)]'}`}
+          className={`mt-2 text-[12px] leading-snug ${accent ? 'text-white/95' : 'text-[var(--qg-quiet)]'}`}
           title={subTitle}
         >
           {sub}
@@ -1090,6 +1097,7 @@ function StatCard({ icon: Icon, label, value, isMoney = true, sub, subTitle, acc
 }
 
 function MonthNumbers({ insights, showCount, formatPlain, onOpenLarge, desktop = false }) {
+  const { hidden } = useDisplay()
   const { count, avgCheck, median, noSpend, completedDays, large } = insights
   const rows = [
     showCount && { icon: Receipt, label: 'Операции', value: count },
@@ -1106,7 +1114,7 @@ function MonthNumbers({ insights, showCount, formatPlain, onOpenLarge, desktop =
       hint: `от ${formatPlain(large.threshold)} · втрое больше типичной`,
       onClick: large.count > 0 ? onOpenLarge : null,
       value: large.count > 0
-        ? <>{large.count}<span className="text-[12px] font-normal text-[var(--qg-quiet)]"> · {large.share}% от всех</span></>
+        ? <>{large.count}{!hidden && <span className="text-[12px] font-normal text-[var(--qg-quiet)]"> · {large.share}% от всех</span>}</>
         : '—',
     },
   ].filter(Boolean)
@@ -1130,7 +1138,7 @@ function MonthNumbers({ insights, showCount, formatPlain, onOpenLarge, desktop =
               <div className="min-w-0">
                 <div className="text-[13px] font-medium text-[var(--qg-primary)]">{r.label}</div>
                 {r.hint && (
-                  <div className="mt-0.5 text-[11px] text-[var(--qg-quiet)]">{r.hint}</div>
+                  <div className="mt-0.5 text-[12px] text-[var(--qg-quiet)]">{r.hint}</div>
                 )}
               </div>
             </div>
@@ -1158,7 +1166,7 @@ function FrequentList({ items, onOpen }) {
       style={{ width: 'calc(100% + 16px)', borderTop: i > 0 ? '1px solid var(--qg-divider)' : 'none' }}
     >
       <div className="flex min-w-0 items-center gap-3">
-        <span className="flex h-6 min-w-[32px] flex-shrink-0 items-center justify-center rounded-full bg-white/[0.08] px-2 text-[11px] font-bold text-[var(--qg-accent)]">
+        <span className="flex h-6 min-w-[32px] flex-shrink-0 items-center justify-center rounded-full bg-white/[0.08] px-2 text-[12px] font-bold text-[var(--qg-accent)]">
           ×{g.count}
         </span>
         <span className="truncate text-[14px] font-semibold text-[var(--qg-primary)]">{g.title}</span>
@@ -1175,22 +1183,24 @@ function FrequentList({ items, onOpen }) {
 
 function ProgressBar({ pct, index }) {
   const reduced = usePrefersReducedMotion()
-  const [width, setWidth] = useState(reduced ? pct : 0)
+  const [fill, setFill] = useState(reduced ? pct : 0)
 
   useEffect(() => {
-    if (reduced) { setWidth(pct); return }
-    const id = setTimeout(() => setWidth(pct), 60 + index * 80)
+    if (reduced) { setFill(pct); return }
+    const id = setTimeout(() => setFill(pct), 60 + index * 80)
     return () => clearTimeout(id)
   }, [pct, index, reduced])
+
+  const scale = Math.max(0, Math.min(100, fill)) / 100
 
   return (
     <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/[0.08]">
       <div
-        className="h-full rounded-full"
+        className="h-full w-full origin-left rounded-full"
         style={{
-          width: `${width}%`,
+          transform: `scaleX(${scale})`,
           background: 'linear-gradient(90deg, var(--qg-barMid) 0%, var(--qg-barLight) 100%)',
-          transition: reduced ? 'none' : 'width 0.55s cubic-bezier(0.34,1.1,0.64,1)',
+          transition: reduced ? 'none' : 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       />
     </div>

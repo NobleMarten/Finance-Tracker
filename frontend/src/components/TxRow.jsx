@@ -1,5 +1,6 @@
 import {
-  ArrowUpRight, Car, Coffee, ShoppingBag, ShoppingBasket, TrainFront, Utensils,
+  ArrowUpRight, BookOpen, Car, Clapperboard, Coffee, Dumbbell, HeartPulse, House,
+  Pill, Repeat2, Shirt, ShoppingBag, ShoppingBasket, Smartphone, Ticket, TrainFront, Utensils,
 } from 'lucide-react'
 import { fmtTime, titleOf } from '../utils/format'
 import { getCategoryMeta } from '../utils/categoryIcon'
@@ -7,6 +8,16 @@ import MoneyAmount from './MoneyAmount'
 import { cn } from '@/lib/utils'
 
 const ICONS = {
+  cinema: Clapperboard,
+  entertainment: Ticket,
+  subscription: Repeat2,
+  pharmacy: Pill,
+  health: HeartPulse,
+  clothing: Shirt,
+  fitness: Dumbbell,
+  books: BookOpen,
+  home: House,
+  mobile: Smartphone,
   coffee: Coffee,
   groceries: ShoppingBasket,
   transit: TrainFront,
@@ -45,7 +56,7 @@ export default function TxRow({ t, onClick, meta, signed = true, divider = false
       type="button"
       onClick={onClick}
       className={cn(
-        'relative flex w-full items-center gap-3 rounded-2xl py-2.5 text-left transition-colors duration-150 hover:bg-white/[0.04] active:bg-white/[0.07] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]',
+        'qg-tx-row relative flex w-full items-center gap-3 rounded-2xl py-2.5 text-left transition-colors duration-150 hover:bg-white/[0.04] active:bg-white/[0.07] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]',
         className,
       )}
     >

@@ -1,3 +1,5 @@
+import { useChartEntrance } from '../hooks/useChartEntrance'
+import { haptic } from '../lib/haptics'
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Search, Trash2, X } from 'lucide-react'
 import { fmtTime, titleOf } from '../utils/format'
@@ -6,8 +8,9 @@ import { plural } from '../utils/plural'
 import { toDateInput, dayHeading } from '../utils/date'
 import { useSwipeNav } from '../hooks/useSwipeNav'
 import { useDisplay } from '../context/DisplayContext'
-import { api } from '../api/api'
+import { useReport } from '../hooks/useReports'
 import MoneyAmount from './MoneyAmount'
+import AnimatedTotal from './AnimatedTotal'
 import TxRow, { CategoryTile } from './TxRow'
 import HistoryWeekView, { mondayOfWeek } from './HistoryWeekView'
 import TransactionPagination from './TransactionPagination'
@@ -132,6 +135,7 @@ function buildWeek(daily, dayStart) {
 function useHistoryData(transactions, seg, offset, boundary, ready) {
   return useMemo(() => {
     const range = getRange(seg, offset)
+    if (seg === 1) return { range, filtered: [], groups: [] }
     const filtered = transactions.filter(t => inRange(t, range)).sort((a, b) => b.ts - a.ts)
     const prevRange = getRange(seg, offset + 1)
     const complete = ready && (!boundary || new Date(boundary) < range.start)
@@ -150,7 +154,7 @@ function useHistoryData(transactions, seg, offset, boundary, ready) {
 
 export default function History({
   transactions, loading, onDelete, onEdit, onRefresh, onAddExpense,
-  view, onViewChange, searchFocusSeq = 0, desktop = false, pagination, nextCursor, summaryRevision,
+  reports, view, onViewChange, searchFocusSeq = 0, desktop = false, pagination, nextCursor, summaryRevision,
 }) {
   const { seg, offset } = view
   const [searchOpen, setSearchOpen] = useState(searchFocusSeq > 0)
@@ -171,71 +175,38 @@ export default function History({
 
   const searchResults = useMemo(() => {
     if (!searching) return []
-    return [...transactions]
+    return transactions
       .filter(t => titleOf(t).toLowerCase().includes(trimmedQuery))
       .sort((a, b) => b.ts - a.ts)
   }, [transactions, searching, trimmedQuery])
 
   const listData = useHistoryData(transactions, seg, offset, nextCursor?.spent_at, pagination.ready)
-  const [summary, setSummary] = useState(null)
-  const [summaryAttempt, setSummaryAttempt] = useState(0)
-
   const from = listData.range.start.toISOString()
   const to = new Date(listData.range.end.getTime() + 1).toISOString()
   const previousFrom = getRange(seg, offset + 1).start.toISOString()
-  const summaryKey = `${seg}:${from}:${to}:${summaryRevision}:${summaryAttempt}`
-
-  // Week mode (`seg === 1`) fetches its own full-period aggregates via a single `getDailyTotals` call.
-  useEffect(() => {
-    if (seg === 1) return
-    const controller = new AbortController()
-    setSummary({ key: summaryKey, total: null, previousTotal: null, error: null, previousError: null })
-    const requestTotal = async (start, end, field, errorField) => {
-      try {
-        const result = await api.getSummary(start, end, { signal: controller.signal })
-        if (!Number.isFinite(result?.sum)) throw new Error('Сервер вернул некорректный итог периода')
-        if (controller.signal.aborted) return
-        setSummary(current => current?.key === summaryKey ? { ...current, [field]: result.sum } : current)
-      } catch (error) {
-        if (controller.signal.aborted) return
-        setSummary(current => current?.key === summaryKey ? { ...current, [errorField]: error.message } : current)
-      }
-    }
-    requestTotal(from, to, 'total', 'error')
-    requestTotal(previousFrom, from, 'previousTotal', 'previousError')
-    return () => controller.abort()
-  }, [seg, from, to, previousFrom, summaryKey])
-
-  const [dayWeek, setDayWeek] = useState(null)
   const weekStart = mondayOfWeek(listData.range.start)
-  const weekFrom = weekStart.toISOString()
   const weekTo = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 7).toISOString()
-  const weekKey = `${weekFrom}:${summaryRevision}:${summaryAttempt}`
-  useEffect(() => {
-    if (seg !== 0) return
-    const controller = new AbortController()
-    api.getDailyTotals(weekFrom, weekTo, { signal: controller.signal }).then(daily => {
-      if (!Array.isArray(daily)) throw new Error('Сервер вернул некорректные итоги недели')
-      if (!controller.signal.aborted) setDayWeek({ key: weekKey, daily, error: null })
-    }).catch(error => {
-      if (!controller.signal.aborted) setDayWeek({ key: weekKey, daily: null, error: error.message })
-    })
-    return () => controller.abort()
-  }, [seg, weekFrom, weekTo, weekKey])
 
-  const activeSummary = summary?.key === summaryKey ? summary : null
-  const total = activeSummary?.total ?? null
-  const previousTotal = activeSummary?.previousTotal ?? null
+  // Day and week share one Monday–Sunday snapshot, including pending requests.
+  const week = useReport(reports, 'getDailyTotals', seg <= 1 ? weekStart.toISOString() : null, weekTo)
+  const summary = useReport(reports, 'getSummary', seg === 1 ? null : from, to)
+  const previous = useReport(reports, 'getSummary', seg === 1 ? null : previousFrom, from)
+  const total = summary.data?.sum ?? null
+  const previousTotal = previous.data?.sum ?? null
   const data = {
     ...listData,
-    week: seg === 0 && dayWeek?.key === weekKey && dayWeek.daily ? buildWeek(dayWeek.daily, listData.range.start) : null,
-    weekError: seg === 0 && dayWeek?.key === weekKey ? dayWeek.error : null,
+    revision: reports.revision,
+    week: seg === 0 && week.data ? buildWeek(week.data, listData.range.start) : null,
+    weekError: week.error,
     total,
     delta: total !== null && previousTotal > 0 ? Math.round((total - previousTotal) / previousTotal * 100) : null,
-    summaryKey,
-    summaryError: activeSummary?.error,
-    comparisonError: activeSummary?.previousError,
-    retrySummary: () => setSummaryAttempt(value => value + 1),
+    summaryError: summary.error,
+    comparisonError: previous.error,
+    retrySummary: () => {
+      if (summary.error) summary.retry()
+      if (previous.error) previous.retry()
+      if (week.error) week.retry()
+    },
   }
 
   const setOffset = useCallback((next) => {
@@ -289,7 +260,7 @@ export default function History({
         }}
         placeholder="Поиск по операциям…"
         aria-label="Поиск по операциям"
-        className="h-11 w-full rounded-2xl border border-white/[0.11] bg-white/[0.048] pl-10 pr-10 text-[14px] font-medium text-[var(--qg-primary)] outline-none placeholder:text-[var(--qg-quiet)] focus:border-[var(--qg-accent)]"
+        className="h-11 w-full rounded-2xl border border-white/[0.11] bg-white/[0.048] pl-10 pr-10 text-[16px] lg:text-[14px] font-medium text-[var(--qg-primary)] outline-none placeholder:text-[var(--qg-quiet)] focus:border-[var(--qg-accent)]"
       />
       {query && (
         <button
@@ -365,6 +336,8 @@ export default function History({
                 transactions={transactions}
                 boundary={nextCursor?.spent_at}
                 historyReady={pagination.ready}
+                week={week}
+                weekMonday={listData.range.start}
                 summaryRevision={summaryRevision}
                 onEdit={onEdit}
                 onAddExpense={onAddExpense}
@@ -476,6 +449,8 @@ export default function History({
               transactions={transactions}
               boundary={nextCursor?.spent_at}
               historyReady={pagination.ready}
+              week={week}
+              weekMonday={listData.range.start}
               summaryRevision={summaryRevision}
               swipe={swipe}
               onEdit={onEdit}
@@ -531,7 +506,7 @@ export default function History({
       <div
         aria-hidden="true"
         className="flex-shrink-0"
-        style={{ height: 'calc(env(safe-area-inset-bottom) + 98px)' }}
+        style={{ height: 'var(--dock-clearance)' }}
       />
     </PullToRefresh>
   )
@@ -573,6 +548,7 @@ function Segments({ seg, onSeg, desktop = false }) {
 }
 
 function PeriodHero({ seg, offset, setOffset, data, onAdd, swipe, desktop = false }) {
+  const { hidden } = useDisplay()
   const { range, total, filtered, delta, deltaLabel, week } = data
   const count = filtered.length
 
@@ -601,7 +577,7 @@ function PeriodHero({ seg, offset, setOffset, data, onAdd, swipe, desktop = fals
         </PeriodBtn>
       </div>
 
-      <div className="mt-4 flex items-end justify-between gap-3">
+      <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <div className="mb-1 text-[12px] font-semibold text-[var(--qg-quiet)]">
             Потрачено за {SEGMENTS[seg].toLowerCase()}
@@ -609,13 +585,13 @@ function PeriodHero({ seg, offset, setOffset, data, onAdd, swipe, desktop = fals
           <div className="whitespace-nowrap text-[30px] font-bold leading-tight tracking-[-0.03em] text-[var(--qg-primary)]">
             {total === null
               ? <span aria-label={data.summaryError ? 'Итог недоступен' : 'Итог загружается'}>—</span>
-              : <MoneyAmount rub={total} />}
+              : <AnimatedTotal rub={total} revision={data.revision} />}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-[12px] text-[var(--qg-quiet)]">
               {!data.complete && 'Загружено: '}{count} {plural(count, 'трата', 'траты', 'трат')}
             </span>
-            {delta !== null && total > 0 && <DeltaPill delta={delta} label={deltaLabel} />}
+            {!hidden && delta !== null && total > 0 && <DeltaPill delta={delta} label={deltaLabel} />}
             {total === null && !data.summaryError && <span role="status" className="text-[12px] text-[var(--qg-quiet)]">Считаем итог…</span>}
           </div>
           {(data.summaryError || data.comparisonError || data.weekError) && (
@@ -685,11 +661,12 @@ function DeltaPill({ delta, label }) {
 }
 
 function WeekStrip({ week, offset, setOffset }) {
+  const chart = useChartEntrance()
   const { currency, rate, hidden } = useDisplay()
   const max = Math.max(1, ...week.map(d => d.total))
 
   return (
-    <div className="mt-5 grid grid-cols-7 gap-1 border-t border-white/[0.08] pt-4">
+    <div ref={chart} className="mt-5 grid grid-cols-7 gap-1 border-t border-white/[0.08] pt-4">
       {week.map((d, i) => {
         const selected = d.offset === offset
         const future = d.offset < 0
@@ -704,7 +681,7 @@ function WeekStrip({ week, offset, setOffset }) {
             key={i}
             type="button"
             disabled={future}
-            onClick={() => setOffset(d.offset)}
+            onClick={() => { if (!selected) haptic(); setOffset(d.offset) }}
             aria-label={`${fmt(d.date, { day: 'numeric', month: 'long' })}: ${formatDisplayText(d.total, { currency, rate, hidden })}`}
             aria-current={selected ? 'date' : undefined}
             className="flex flex-col items-center gap-1.5 rounded-xl py-1.5 transition-colors disabled:cursor-default"
@@ -713,10 +690,11 @@ function WeekStrip({ week, offset, setOffset }) {
               opacity: future ? 0.35 : 1,
             }}
           >
-            <div className="flex h-9 w-full items-end justify-center">
+            <div className={cn('flex h-9 w-full items-end justify-center', hidden && 'invisible')}>
               <div
-                className="w-2.5 rounded-[3px]"
+                className="qg-bar w-2.5 rounded-[3px]"
                 style={{
+                  '--delay': `${i * 24}ms`,
                   height: h,
                   background: selected
                     ? 'var(--qg-accent)'
@@ -744,6 +722,7 @@ function WeekStrip({ week, offset, setOffset }) {
 }
 
 function Group({ group, periodTotal, children, desktop = false, partial = false }) {
+  const { hidden } = useDisplay()
   const share = periodTotal > 0 ? group.total / periodTotal : 0
 
   return (
@@ -767,7 +746,7 @@ function Group({ group, periodTotal, children, desktop = false, partial = false 
               {partial && <span className="block text-[10px] font-normal text-[var(--qg-quiet)]">загружено</span>}
             </div>
           </div>
-          <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-white/[0.08]">
+          <div hidden={hidden} className="mt-2 h-[3px] overflow-hidden rounded-full bg-white/[0.08]">
             <div
               className="h-full rounded-full"
               style={{ width: `${Math.max(2, share * 100)}%`, background: 'var(--qg-accent)' }}
@@ -861,7 +840,7 @@ function DesktopRow({ t, seg, onEdit, onDelete }) {
 
   return (
     <div className="group -mx-3 flex items-center gap-4 rounded-xl px-3 transition-colors hover:bg-white/[0.05]">
-      <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 items-center gap-4 rounded-lg py-2.5 text-left">
+      <button type="button" onClick={onEdit} className="qg-tx-row flex min-w-0 flex-1 items-center gap-4 rounded-lg py-2.5 text-left">
         <CategoryTile title={t.description} />
         <span className={cn('min-w-0 flex-1 truncate text-[14px] font-semibold', t.description?.trim() ? 'text-[var(--qg-primary)]' : 'text-[var(--qg-quiet)]')}>
           {titleOf(t)}

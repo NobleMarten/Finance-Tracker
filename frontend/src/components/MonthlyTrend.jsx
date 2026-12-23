@@ -1,5 +1,4 @@
-import { useState, useEffect } from 'react'
-import { usePrefersReducedMotion } from '../hooks/useReducedMotion'
+import { useChartEntrance } from '../hooks/useChartEntrance'
 import { useDisplay } from '../context/DisplayContext'
 
 /**
@@ -13,26 +12,18 @@ export default function MonthlyTrend({
   const { formatPlain } = useDisplay()
   const TRACK_H = trackHeight
   const LABEL_H = 22
-  const reduced = usePrefersReducedMotion()
-  const [animated, setAnimated] = useState(false)
-
-  useEffect(() => {
-    if (reduced) { setAnimated(true); return }
-    setAnimated(false)
-    const id = setTimeout(() => setAnimated(true), 30)
-    return () => clearTimeout(id)
-  }, [data, reduced])
+  const chart = useChartEntrance()
 
   const scale = (v) => (v / max) * TRACK_H
   const avgY = avg > 0 ? TRACK_H - scale(avg) : null
 
   return (
     <div>
-      <div className="relative">
+      <div ref={chart} className="relative">
         {avgY !== null && (
           <div
             className="pointer-events-none absolute left-0 right-0 z-10"
-            style={{ top: avgY, borderTop: '1px dashed rgba(255,255,255,0.28)' }}
+            style={{ top: avgY, borderTop: '1px dashed rgba(255,255,255,0.48)' }}
           />
         )}
 
@@ -57,21 +48,22 @@ export default function MonthlyTrend({
                 <div className="relative flex w-full items-end justify-center" style={{ height: TRACK_H }}>
                   {fh > 0 && (
                     <div
-                      className="pointer-events-none absolute bottom-0 w-full rounded-[6px]"
+                      className="qg-bar pointer-events-none absolute bottom-0 w-full rounded-[6px]"
                       style={{
                         maxWidth: barMax,
-                        height: animated ? fh : 0,
+                        height: fh,
+                        '--delay': `${i * 30 + 80}ms`,
                         border: '1px dashed rgb(var(--accent-rgb) / 0.55)',
                         background: 'rgb(var(--accent-rgb) / 0.08)',
-                        transition: reduced ? 'none' : `height 0.4s cubic-bezier(0.34,1.2,0.64,1) ${i * 0.03 + 0.08}s`,
                       }}
                     />
                   )}
                   <div
-                    className="relative w-full rounded-t-[6px] rounded-b-[3px]"
+                    className="qg-bar relative w-full rounded-t-[6px] rounded-b-[3px]"
                     style={{
                       maxWidth: barMax,
-                      height: animated ? h : 0,
+                      height: h,
+                      '--delay': `${i * 30}ms`,
                       background: !hasData
                         ? 'rgba(255, 255, 255, 0.07)'
                         : isActive
@@ -79,14 +71,11 @@ export default function MonthlyTrend({
                           : isPartial
                             ? 'repeating-linear-gradient(135deg, rgb(var(--accent-rgb) / 0.55) 0 4px, rgb(var(--accent-rgb) / 0.25) 4px 8px)'
                             : 'linear-gradient(180deg, var(--qg-dormantTop) 0%, var(--qg-dormantEnd) 100%)',
-                      transition: reduced
-                        ? 'background 0.12s'
-                        : `height 0.4s cubic-bezier(0.34,1.2,0.64,1) ${i * 0.03}s, background 0.12s`,
                     }}
                   />
                 </div>
                 <span
-                  className="flex items-center justify-center gap-1 text-[11px] font-semibold"
+                  className="flex items-center justify-center gap-1 text-[12px] font-semibold"
                   style={{ height: LABEL_H, color: isActive ? 'var(--qg-accent)' : 'var(--qg-quiet)' }}
                 >
                   {m.label}
@@ -101,7 +90,7 @@ export default function MonthlyTrend({
       </div>
 
       {(partialIndex !== null || avgY !== null) && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[var(--qg-quiet)]">
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[var(--qg-quiet)]">
           {avgY !== null && (
             <span className="flex items-center gap-1.5">
               <span className="w-3 border-t border-dashed border-white/35" />
@@ -114,7 +103,7 @@ export default function MonthlyTrend({
                 className="h-2.5 w-2.5 rounded-[2px]"
                 style={{ border: '1px dashed rgb(var(--accent-rgb) / 0.7)' }}
               />
-              {data[partialIndex].label} пока · прогноз {formatPlain(forecast)}
+              {data[partialIndex].label} · прогноз {formatPlain(forecast)}
             </span>
           )}
         </div>

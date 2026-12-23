@@ -18,7 +18,7 @@
     (function () {
       var tops = { a: '#060a10', b: '#0c070c', c: '#08070b', d: '#070607' }
       var id = 'a'
-      try { var s = localStorage.getItem('ft_theme'); if (tops[s]) id = s } catch (e) {}
+      try { var s = localStorage.getItem('ft_theme'); if (Object.hasOwn(tops, s)) id = s } catch (e) {}
       document.documentElement.dataset.theme = id
       var metas = document.querySelectorAll('meta[name="theme-color"]')
       for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', tops[id])

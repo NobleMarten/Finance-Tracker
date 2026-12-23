@@ -1,3 +1,4 @@
+import { haptic } from '../lib/haptics'
 import { useCallback, useEffect, useState } from 'react'
 import { Check, Copy, KeyRound, X } from 'lucide-react'
 import { tokensApi } from '../api/api'
@@ -82,7 +83,7 @@ export default function ApiTokens({ onClose }) {
     try {
       await navigator.clipboard.writeText(fresh.token)
       setCopied(true)
-      navigator.vibrate?.(20)
+      haptic('success')
     } catch {
       setCopied(false)
     }
@@ -123,7 +124,7 @@ export default function ApiTokens({ onClose }) {
             placeholder="Для какого устройства?"
             aria-label="Название токена"
             maxLength={100}
-            className="auth-input mb-3 h-11 w-full rounded-[14px] px-3.5 text-[14px] font-medium"
+            className="auth-input mb-3 h-11 w-full rounded-[14px] px-3.5 text-[16px] lg:text-[14px] font-medium"
           />
           <Button onClick={create} disabled={!name.trim() || creating} className="w-full">
             {creating ? <span className="animate-spin-btn" /> : 'Создать токен'}

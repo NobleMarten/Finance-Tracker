@@ -67,7 +67,7 @@ export default function ExpenseListDetail({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-5">
           {/* Total & count */}
           <div className="px-5 pb-4 pt-2">
-            <div className="flex items-baseline justify-between gap-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
               <div
                 className="whitespace-nowrap font-bold tracking-[-0.03em] text-[var(--qg-primary)]"
                 style={{ fontSize: scaledFontSize(total ?? 0, 32, 22, 7), lineHeight: 1.15 }}
@@ -140,7 +140,7 @@ export default function ExpenseListDetail({
                     >
                       <span className="flex items-center justify-between gap-3">
                         <span className="flex min-w-0 items-center gap-3">
-                          <CategoryTile description={t.description} />
+                          <CategoryTile title={t.description} />
                           <span className="flex min-w-0 flex-col">
                             <span className="truncate text-[15px] font-semibold tracking-[-0.01em] text-[var(--qg-primary)]">
                               {titleOf(t)}

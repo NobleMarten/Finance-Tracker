@@ -1,3 +1,4 @@
+import { haptic } from '../lib/haptics'
 import { useEffect, useId, useRef, useState } from 'react'
 import { AlignLeft, X } from 'lucide-react'
 import { fmtShort } from '../utils/format'
@@ -15,6 +16,8 @@ export default function ExpenseForm({
   ready, busy, onSubmit, onClose, submitLabel, desktop = false, hideCaret = false,
 }) {
   const descriptionRef = useRef(null)
+  // Choose density before iOS changes the viewport for the keyboard.
+  const [compact] = useState(() => !desktop && window.innerHeight < 680)
   const [typing, setTyping] = useState(false)
   const [editing, setEditing] = useState(false)
   const errorId = useId()
@@ -27,13 +30,13 @@ export default function ExpenseForm({
   // Keep the native selection while typing. Never strip a decimal
   // separator from invalid input, which would turn 12,5 into 125.
   const text = editing || !amount ? amt : fmtShort(amount)
-  const size = text.length > 11 ? 30 : text.length > 8 ? 38 : 50
+  const size = text.length > 11 ? 30 : text.length > 8 ? 38 : compact ? 40 : 50
 
   useKeyboardOverlay(descriptionRef, desktop)
 
   const press = (key) => {
     if (busy) return
-    navigator.vibrate?.(10)
+    haptic()
     if (key === 'C') onAmount('')
     else if (key === '←') onAmount(amt.slice(0, -1))
     else onAmount(amt === '0' ? key : amt + key)
@@ -41,7 +44,7 @@ export default function ExpenseForm({
 
   return (
     <div className="min-h-0 overflow-y-auto overscroll-contain">
-      <div className={cn('flex flex-col px-5 pb-5', desktop ? 'pt-6' : 'pt-2.5')}>
+      <div className={cn('flex flex-col px-5 pb-5', desktop ? 'pt-6' : compact ? 'pt-1 pb-2' : 'pt-2.5')}>
         {/* Header */}
         <div className={cn('flex min-h-[38px] items-center justify-between gap-2', desktop && 'pr-10')}>
           <h2 className="text-[20px] font-bold tracking-[-0.02em] text-[var(--qg-primary)]">{title}</h2>
@@ -63,7 +66,7 @@ export default function ExpenseForm({
         </div>
 
         {/* Centered Amount */}
-        <label className="mt-2 block text-center">
+        <label className={cn('block text-center', !compact && 'mt-2')}>
           <span className="sr-only">Сумма в рублях</span>
           <span
             className="flex items-baseline justify-center gap-1.5 font-bold leading-[1.12] tracking-[-0.05em] tabular-nums text-[var(--qg-primary)]"
@@ -110,7 +113,10 @@ export default function ExpenseForm({
         )}
 
         {/* Description input (`purpose`) */}
-        <div className="relative mt-4 flex h-[52px] items-center rounded-[16px] border border-white/[0.08] bg-white/[0.043] transition-colors focus-within:border-[var(--qg-accent)]/60">
+        <div className={cn(
+          'relative flex items-center rounded-[16px] border border-white/[0.08] bg-white/[0.043] transition-colors focus-within:border-[var(--qg-accent)]/60',
+          compact ? 'mt-2 h-11' : 'mt-4 h-[52px]',
+        )}>
           <AlignLeft
             className="pointer-events-none ml-3.5 h-[20px] w-[20px] shrink-0 text-[var(--qg-secondary)]"
             strokeWidth={1.9}
@@ -155,23 +161,26 @@ export default function ExpenseForm({
           ) : null}
         </div>
 
-        {/* Date & Quick Chips */}
-        {dateChip}
-
-        {/* Keypad */}
-        <div className={cn('mt-4', typing && 'invisible')} inert={typing ? '' : undefined}>
-          <Numpad onPress={press} />
+        {/* Keep the controls in layout while the native keyboard covers them.
+            The same save button remains reachable directly below the input. */}
+        <div className={cn('relative', typing && (compact ? 'pb-[54px]' : 'pb-[70px]'))}>
+          <div className={cn('flow-root', typing && 'invisible')} inert={typing ? '' : undefined}>
+            {dateChip}
+            <Numpad compact={compact} className={compact ? 'mt-2' : 'mt-4'} onPress={press} />
+          </div>
+          <button
+            type="button"
+            onPointerDown={typing ? event => event.preventDefault() : undefined}
+            onClick={onSubmit}
+            disabled={!ready || busy}
+            className={cn(
+              'qg-action-btn flex w-full items-center justify-center text-[17px] font-semibold tracking-[-0.01em] transition-[filter,transform,opacity] duration-150 hover:enabled:brightness-110 active:scale-[0.985] disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]',
+              typing ? 'absolute inset-x-0 top-2 h-11' : compact ? 'mt-2 h-[46px]' : 'mt-4 h-[54px]',
+            )}
+          >
+            {busy ? <span className="animate-spin-btn" /> : submitLabel}
+          </button>
         </div>
-
-        {/* Primary Action */}
-        <button
-          type="button"
-          onClick={onSubmit}
-          disabled={!ready || busy}
-          className="qg-action-btn mt-4 flex h-[54px] w-full items-center justify-center text-[17px] font-semibold tracking-[-0.01em] transition-[filter,transform,opacity] duration-150 hover:enabled:brightness-110 active:enabled:scale-[0.985] disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
-        >
-          {busy ? <span className="animate-spin-btn" /> : submitLabel}
-        </button>
 
         {desktop && (
           <p className="mt-3 text-center text-[11px] text-[var(--qg-quiet)]">
@@ -224,8 +233,8 @@ function useKeyboardOverlay(descriptionRef, desktop) {
         input.blur()
         return
       }
-      // On very short screens only lift enough to expose the active field.
-      const overlap = Math.max(0, anchor.fieldBottom + 8 - viewport.height)
+      // On very short screens only lift enough to expose the field, its 8px gap and the 44px save button.
+      const overlap = Math.max(0, anchor.fieldBottom + 60 - viewport.height)
       sheet.style.top = anchor.top + viewport.offsetTop - overlap + 'px'
     }
     const blur = () => {

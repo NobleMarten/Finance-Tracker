@@ -4,6 +4,11 @@
 // unpainted band at the bottom. Publish the real screen height as --app-h and
 // let .app-frame use it. In a normal browser tab nothing changes.
 export function initViewport() {
+  // WebKit exposes pinch as a gesture even inside nested scroll containers.
+  if (window.matchMedia('(pointer: coarse)').matches) {
+    document.addEventListener('gesturestart', event => event.preventDefault(), { passive: false })
+  }
+
   const standalone =
     window.navigator.standalone === true ||
     window.matchMedia?.('(display-mode: standalone)').matches

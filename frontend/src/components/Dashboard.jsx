@@ -1,17 +1,19 @@
+import { usePreference, ACTIONS } from '../lib/preferences'
+import { haptic } from '../lib/haptics'
 import { forwardRef, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   CalendarDays, CalendarMinus, Check, ChevronDown, ChevronRight, ChevronUp,
-  Eye, EyeOff, Plus, Receipt, Repeat2, Search, UserRound,
+  Eye, EyeOff, Plus, Receipt, Repeat2, Search, Settings, UserRound, History, ChartColumn,
 } from 'lucide-react'
 import { useReport } from '../hooks/useReports'
 import { useDisplay } from '../context/DisplayContext'
 import PullToRefresh from './PullToRefresh'
-import { NumberTicker } from './magicui/number-ticker'
 import MoneyAmount from './MoneyAmount'
+import AnimatedTotal from './AnimatedTotal'
 import TxRow, { CategoryTile } from './TxRow'
 import { repeatPick } from '../utils/repeatPick'
 import { dayHeading, toDateInput, yesterdayInput } from '../utils/date'
-import { currentMonth, fmtRub, fmtShort, fmtTime, NO_TITLE, titleOf } from '../utils/format'
+import { currentMonth, fmtTime, NO_TITLE, titleOf } from '../utils/format'
 import { formatDisplayAmount, scaledHeroSize } from '../utils/currency'
 import { cn } from '@/lib/utils'
 
@@ -50,17 +52,21 @@ function periodCaption(period) {
 }
 
 export default function Dashboard({
-  transactions, onEdit, onRefresh, onNavigate, onOpenSearch, onAdd, onOpenProfile,
+  transactions, onEdit, onRefresh, onNavigate, onOpenSearch, onAdd, onOpenProfile, onOpenSettings,
   desktop = false, pagination, reports,
 }) {
-  const [period, setPeriod] = useState('month')
+  const defaultPeriod = usePreference('period')
+  const recent = usePreference('recent') ?? (desktop ? 10 : 8)
+  const actions = usePreference('actions')
+  const [period, setPeriod] = useState(defaultPeriod)
+  useEffect(() => setPeriod(defaultPeriod), [defaultPeriod])
   const [currencyOpen, setCurrencyOpen] = useState(false)
   const [periodOpen, setPeriodOpen] = useState(false)
   const [usdHint, setUsdHint] = useState(false)
 
   const { now, sorted, w0, m0 } = usePeriods(transactions)
   const {
-    currency, setCurrency, rate, rateAvailable, rateError, retryRate, hidden, toggleHidden,
+    currency, setCurrency, rate, rateAvailable, rateError, retryRate, hidden, toggleHidden, formatPlain,
   } = useDisplay()
 
   const current = useReport(reports, 'getStats', m0.getMonth() + 1, m0.getFullYear())
@@ -86,7 +92,7 @@ export default function Dashboard({
 
   const displayedTotals = summary?.totals
   const value = displayedTotals?.[period] ?? null
-  const recentItems = useMemo(() => sorted.slice(0, desktop ? 10 : 8), [sorted, desktop])
+  const recentItems = useMemo(() => sorted.slice(0, recent), [sorted, recent])
   const weekTx = useMemo(() => sorted.filter(t => t.ts >= w0).slice(0, 8), [sorted, w0])
   const repeat = useMemo(() => repeatPick(sorted), [sorted])
 
@@ -105,14 +111,14 @@ export default function Dashboard({
     setCurrencyOpen(false)
     setUsdHint(false)
     if (restore) {
-      requestAnimationFrame(() => currencyBtnRef.current?.focus({ preventScroll: true }))
+      currencyBtnRef.current?.focus({ preventScroll: true })
     }
   }
 
   const closePeriodMenu = (restore = true) => {
     setPeriodOpen(false)
     if (restore) {
-      requestAnimationFrame(() => periodBtnRef.current?.focus({ preventScroll: true }))
+      periodBtnRef.current?.focus({ preventScroll: true })
     }
   }
 
@@ -151,21 +157,22 @@ export default function Dashboard({
         next?.focus({ preventScroll: true })
       }
     }
-    const onPointerDown = (e) => {
+    const onOutsideClick = (e) => {
       if (currencyMenuRef.current?.contains(e.target) || currencyBtnRef.current?.contains(e.target)) return
       closeCurrencyMenu(true)
     }
     document.addEventListener('keydown', onKey)
-    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('click', onOutsideClick)
     return () => {
       document.removeEventListener('keydown', onKey)
-      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('click', onOutsideClick)
     }
   }, [currencyOpen, currency])
 
   // Escape / outside click / arrow keys for period dropdown.
   useEffect(() => {
     if (!periodOpen) return
+    periodMenuRef.current?.querySelector('[aria-selected=true]')?.focus({ preventScroll: true })
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault()
@@ -207,9 +214,12 @@ export default function Dashboard({
     setPeriod(PERIODS[next].key)
   }
 
-  const heroFontSize = scaledHeroSize(value, { currency, rate, hidden, desktop })
   const currentPeriodLabel = PERIODS.find(p => p.key === period)?.label ?? 'Месяц'
   const heroFormatted = formatDisplayAmount(value, { currency, rate, hidden, withSymbol: false })
+  const maxSize = scaledHeroSize(value, { currency, rate, hidden, desktop })
+  // Reserve the gutters and the currency trigger even for long, grouped totals.
+  const textWidth = Math.max(1, (heroFormatted.main.length + heroFormatted.fraction.length) * 0.62)
+  const heroFontSize = desktop || hidden ? maxSize : `min(${maxSize}px, calc((100vw - 130px) / ${textWidth}))`
   const currencyBtnAria = hidden
     ? `Валюта ${currency}, изменить валюту`
     : `${heroFormatted.main}${heroFormatted.fraction} ${currency}, изменить валюту`
@@ -217,7 +227,6 @@ export default function Dashboard({
   const quickActions = [
     {
       key: 'add',
-      label: 'Добавить',
       aria: 'Добавить расход',
       Icon: Plus,
       primary: true,
@@ -225,36 +234,39 @@ export default function Dashboard({
     },
     {
       key: 'yesterday',
-      label: 'Вчера',
       aria: 'Добавить расход за вчера',
       Icon: CalendarMinus,
       onClick: () => onAdd?.(yesterdayInput()),
     },
     {
       key: 'repeat',
-      label: 'Повторить',
       aria: repeat
-        ? `Повторить: ${repeat.description || NO_TITLE}, ${fmtRub(repeat.amount)}`
+        ? `Повторить: ${repeat.description || NO_TITLE}, ${formatPlain(repeat.amount)}`
         : 'Повторить трату',
       Icon: Repeat2,
       onClick: repeat ? () => onAdd?.(null, { amount: repeat.amount, description: repeat.description }) : null,
     },
     {
       key: 'search',
-      label: 'Поиск',
       aria: 'Поиск по операциям',
       Icon: Search,
       onClick: () => onOpenSearch?.(),
     },
+    { key: 'history', aria: 'Открыть историю', Icon: History, onClick: () => onNavigate(1) },
+    { key: 'stats', aria: 'Открыть статистику', Icon: ChartColumn, onClick: () => onNavigate(3) },
   ]
 
   const heroBlock = (
     <div className={cn('relative', desktop ? 'qg-stats-card px-8 pb-7 pt-7' : 'px-[19px]')}>
-      {/* Mobile top bar: 44x44 profile button on left, local date strictly centered, right open. */}
+      {/* Mobile top bar: 44x44 profile button on left, local date strictly centered, settings on the right. */}
       {!desktop && (
         <div
           className="grid grid-cols-[44px_1fr_44px] items-center"
-          style={{ paddingTop: 'calc(env(safe-area-inset-top) + 14px)' }}
+          style={{
+            // Keep the icon and date clear of the iOS status bar fade.
+            paddingTop: 'max(14px, min(4.5svh, 39px), calc(env(safe-area-inset-top) + 24px))',
+            marginBottom: 'clamp(-8px, 0px - env(safe-area-inset-top), 0px)',
+          }}
         >
           <button
             type="button"
@@ -267,12 +279,15 @@ export default function Dashboard({
           <div className="truncate text-center text-[17px] font-semibold tracking-[-0.01em] text-[#e5def0]">
             {headerDate(now)}
           </div>
-          <div aria-hidden="true" className="h-[44px] w-[44px]" />
+          <button type="button" aria-label="Настройки" onClick={onOpenSettings}
+            className="qg-profile-btn flex h-11 w-11 items-center justify-center rounded-full text-[var(--qg-primary)] transition-transform active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]">
+            <Settings size={22} strokeWidth={1.9} />
+          </button>
         </div>
       )}
 
       {/* Period caption + Eye toggle */}
-      <div className={cn('flex items-center justify-center gap-1', desktop ? 'mt-0' : 'mt-[14px]')}>
+      <div className={cn('flex items-center justify-center gap-1', desktop ? 'mt-0' : 'mt-4')}>
         <span className="text-[14.5px] font-medium tracking-[-0.01em] text-[var(--qg-secondary)]">
           {periodCaption(period)}
         </span>
@@ -290,7 +305,7 @@ export default function Dashboard({
       </div>
 
       {/* Centered total + Currency trigger (>=44px height) */}
-      <div className="relative mt-[2px] flex flex-col items-center">
+      <div className={cn('relative mt-[2px] flex flex-col items-center', currencyOpen && 'z-40')}>
         <div
           role="tabpanel"
           id={panelId}
@@ -309,13 +324,9 @@ export default function Dashboard({
               <span aria-label={summaryError ? 'Итог недоступен' : 'Итог загружается'}>
                 —<span className="sr-only">{currency === 'USD' ? ' $' : ' ₽'}</span>
               </span>
-            ) : currency === 'RUB' ? (
-              <>
-                <NumberTicker value={value} format={fmtShort} />
-                <span className="sr-only"> ₽</span>
-              </>
             ) : (
-              <MoneyAmount
+              <AnimatedTotal
+                revision={reports.revision}
                 rub={value}
                 withSymbol={false}
                 fractionClassName="text-[#a19aa9]"
@@ -331,7 +342,7 @@ export default function Dashboard({
             aria-expanded={currencyOpen}
             aria-controls={currencyMenuId}
             aria-label={currencyBtnAria}
-            className="flex min-h-[45px] flex-shrink-0 items-center gap-1 rounded-2xl px-2 text-[18px] font-semibold tracking-[-0.01em] text-[var(--qg-primary)] transition-colors hover:bg-white/[0.06] active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
+            className="relative z-40 flex min-h-[45px] flex-shrink-0 items-center gap-1 rounded-2xl px-2 text-[18px] font-semibold tracking-[-0.01em] text-[var(--qg-primary)] transition-colors hover:bg-white/[0.06] active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
           >
             <span>{currency}</span>
             {currencyOpen
@@ -375,7 +386,7 @@ export default function Dashboard({
                 unavailable={!rateAvailable}
                 onClick={() => chooseCurrency('USD')}
               />
-              {(usdHint || (!rateAvailable && rateError)) && (
+              {!rateAvailable && (usdHint || rateError) && (
                 <div role="alert" className="mt-1.5 rounded-xl bg-white/[0.05] px-3 py-2 text-[12px] leading-snug text-[var(--qg-secondary)]">
                   <div>
                     Курс USD сейчас недоступен{rateError ? `: ${rateError}` : ''}. Суммы остаются в RUB.
@@ -411,7 +422,7 @@ export default function Dashboard({
       </div>
 
       {/* Layered periodStrip tucked behind the quick actions glass panel */}
-      <div className={cn('relative', desktop ? 'mx-auto mt-6 max-w-[420px]' : 'mt-[18px]')}>
+      <div className={cn('relative', desktop ? 'mx-auto mt-6 max-w-[420px]' : 'mt-[22px]')}>
         <div className="qg-ribbon relative z-10 mx-[10px] flex h-[76px] items-start justify-between gap-2 px-3.5 pt-[10px]">
           <button
             ref={periodBtnRef}
@@ -431,7 +442,12 @@ export default function Dashboard({
               : <ChevronDown className="h-[14px] w-[14px] flex-shrink-0" strokeWidth={2.2} />}
           </button>
 
-          <div className="flex items-center gap-2 whitespace-nowrap pt-[2px] text-[14px] font-semibold tracking-[-0.01em] text-[#f6f2fa]">
+          <div className={cn(
+            'flex whitespace-nowrap font-semibold tracking-[-0.01em] text-[#f6f2fa]',
+            formatPlain(displayedTotals?.day).length >= 10 && !hidden
+              ? '-mt-1.5 flex-col items-end text-[12px] leading-4'
+              : 'items-center gap-2 pt-[2px] text-[14px]',
+          )}>
             <span className="text-white/85">Сегодня</span>
             <MoneyAmount rub={displayedTotals?.day ?? null} />
           </div>
@@ -453,6 +469,18 @@ export default function Dashboard({
                   key={key}
                   type="button"
                   role="option"
+                  onKeyDown={event => {
+                    const options = periodMenuRef.current.querySelectorAll('[role=option]')
+                    const i = PERIODS.findIndex(item => item.key === key)
+                    const next = {
+                      ArrowDown: (i + 1) % options.length,
+                      ArrowUp: (i + options.length - 1) % options.length,
+                      Home: 0, End: options.length - 1,
+                    }[event.key]
+                    if (next === undefined) return
+                    event.preventDefault()
+                    options[next].focus()
+                  }}
                   aria-selected={selected}
                   onClick={() => {
                     setPeriod(key)
@@ -475,11 +503,11 @@ export default function Dashboard({
 
         {/* Quick actions panel overlapping periodStrip by 34px */}
         <div className="qg-quick-panel relative z-20 -mt-[34px] grid min-h-[101px] grid-cols-4 items-start px-1.5 py-[13px]">
-          {quickActions.map(({ key, label, aria, Icon, primary, onClick }) => (
+          {actions.map(id => quickActions.find(action => action.key === id)).map(({ key, aria, Icon, primary, onClick }) => (
             <button
               key={key}
               type="button"
-              onClick={onClick ?? undefined}
+              onClick={() => { haptic(); onClick?.() }}
               disabled={!onClick}
               aria-label={aria}
               className="group relative z-10 flex min-w-0 flex-col items-center gap-[7px] disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)] rounded-2xl"
@@ -494,11 +522,11 @@ export default function Dashboard({
               </span>
               <span
                 className={cn(
-                  'max-w-full truncate px-0.5 text-[12.5px] font-semibold leading-tight tracking-[-0.01em]',
+                  'max-w-full truncate px-0.5 text-[12.5px] max-[359px]:text-[11px] font-semibold leading-tight tracking-[-0.01em]',
                   primary ? 'text-[var(--qg-primary)]' : 'text-[#dad5df]',
                 )}
               >
-                {label}
+                {ACTIONS[key]}
               </span>
             </button>
           ))}
@@ -560,7 +588,7 @@ export default function Dashboard({
       <div
         aria-hidden="true"
         className="flex-shrink-0"
-        style={{ height: 'calc(env(safe-area-inset-bottom) + 98px)' }}
+        style={{ height: 'var(--dock-clearance)' }}
       />
     </PullToRefresh>
   )

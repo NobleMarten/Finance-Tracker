@@ -17,5 +17,14 @@ test('uses neutral icon for untitled or uncategorized expenses', () => {
   assert.equal(getCategoryMeta('').key, 'neutral')
   assert.equal(getCategoryMeta(null).key, 'neutral')
   assert.equal(getCategoryMeta('Связь').key, 'neutral')
-  assert.equal(getCategoryMeta('Кино').key, 'neutral')
+  assert.equal(getCategoryMeta('Разное').key, 'neutral')
+})
+
+test('specific categories win over generic store and service names', () => {
+  for (const [title, key] of [
+    ['Кино', 'cinema'], ['Билеты в театр', 'entertainment'], ['Подписка Кинопоиск', 'subscription'],
+    ['Автобус', 'transit'], ['Аптека 36,6', 'pharmacy'], ['Магазин одежды', 'clothing'],
+    ['Кафе', 'coffee'], ['Спортзал', 'fitness'], ['Супермаркет', 'groceries'],
+    ['Штраф', 'neutral'], ['Случайная запись', 'neutral'], ['Передача', 'neutral'],
+  ]) assert.equal(getCategoryMeta(title).key, key, title)
 })

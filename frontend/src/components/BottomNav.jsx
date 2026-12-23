@@ -1,3 +1,4 @@
+import { haptic } from '../lib/haptics'
 import { House, Clock3, ChartNoAxesColumn } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -16,8 +17,8 @@ export default function BottomNav({ screen, onNavigate }) {
   return (
     <nav
       aria-label="Основная навигация"
-      className="pointer-events-none absolute inset-x-0 z-40 flex justify-center px-[19px]"
-      style={{ bottom: 'max(16px, env(safe-area-inset-bottom))', touchAction: 'manipulation' }}
+      className="qg-dock relative z-40 flex shrink-0 justify-center px-[19px]"
+      style={{ touchAction: 'manipulation' }}
     >
       <div className="qg-nav-dock pointer-events-auto flex h-[62px] w-full max-w-[352px] items-center p-[5px]">
         {ITEMS.map(({ screen: target, label, Icon }) => {
@@ -26,7 +27,10 @@ export default function BottomNav({ screen, onNavigate }) {
             <button
               key={target}
               type="button"
-              onClick={() => onNavigate(target)}
+              onClick={() => {
+                if (!active) haptic()
+                onNavigate(target)
+              }}
               aria-label={label}
               aria-current={active ? 'page' : undefined}
               className={cn(

@@ -1,3 +1,4 @@
+import { haptic } from '../lib/haptics'
 import { useState, useEffect } from 'react'
 import { toDateInput } from '../utils/date'
 import DateChip from './DateChip'
@@ -40,7 +41,7 @@ export default function EditExpense({ expense, onUpdate, onDelete, onClose, desk
         payload.baseTs = expense.ts
       }
       await onUpdate(expense.id, payload)
-      navigator.vibrate?.(30)
+      haptic('success')
     } catch (e) {
       console.error('update failed:', e)
     } finally {
@@ -52,7 +53,7 @@ export default function EditExpense({ expense, onUpdate, onDelete, onClose, desk
     if (busy) return
     if (!confirmDelete) {
       setConfirmDelete(true)
-      navigator.vibrate?.(10)
+      haptic()
       return
     }
     setBusy(true)
@@ -65,7 +66,7 @@ export default function EditExpense({ expense, onUpdate, onDelete, onClose, desk
     }
 
     if (ok) {
-      navigator.vibrate?.(30)
+      haptic('success')
       // При успехе экран закрывается родителем, поэтому busy не снимаем —
       // иначе кнопки на мгновение оживут на уже удалённой трате.
       return

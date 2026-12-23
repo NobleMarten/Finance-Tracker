@@ -1,3 +1,4 @@
+import { haptic } from '../lib/haptics'
 import { useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
@@ -45,7 +46,7 @@ export default function DatePicker({ value, min, max, onSelect, onClose, onAfter
   const pick = (day) => {
     const d = cellDate(day)
     if (d < min || d > max) return
-    navigator.vibrate?.(10)
+    haptic()
     onSelect(d)
     onClose()
   }

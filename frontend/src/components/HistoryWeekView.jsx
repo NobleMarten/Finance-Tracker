@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { api } from '../api/api'
 import { useDisplay } from '../context/DisplayContext'
 import { useExpensePage } from '../hooks/useExpensePage'
 import { toDateInput } from '../utils/date'
@@ -31,8 +30,7 @@ export function formatWeekRange(monday) {
   const sameMonth = sameYear && monday.getMonth() === sunday.getMonth()
 
   if (sameMonth) {
-    const month = monday.toLocaleDateString('ru-RU', { month: 'long' })
-    const dayMonth = `${monday.getDate()}–${sunday.getDate()} ${genitiveMonth(monday, month)}`
+    const dayMonth = `${monday.getDate()}–${sunday.getDate()} ${genitiveMonth(monday)}`
     return monday.getFullYear() === thisYear ? dayMonth : `${dayMonth} ${monday.getFullYear()}`
   }
   if (sameYear) {
@@ -70,6 +68,8 @@ function formatDayCardTitle(date) {
  */
 export default function HistoryWeekView({
   offset,
+  week,
+  weekMonday,
   setOffset,
   transactions,
   boundary,
@@ -82,44 +82,11 @@ export default function HistoryWeekView({
 }) {
   const { currency, rate, hidden } = useDisplay()
   const today = useMemo(() => startOfDay(new Date()), [])
-  const currentMonday = useMemo(() => mondayOfWeek(today), [today])
-
-  const weekMonday = useMemo(() => {
-    const d = new Date(currentMonday)
-    d.setDate(d.getDate() - offset * 7)
-    return d
-  }, [currentMonday, offset])
-
-  const weekFrom = useMemo(() => weekMonday.toISOString(), [weekMonday])
-  const weekTo = useMemo(
-    () => new Date(weekMonday.getFullYear(), weekMonday.getMonth(), weekMonday.getDate() + 7).toISOString(),
-    [weekMonday],
-  )
-  const [attempt, setAttempt] = useState(0)
-  const weekKey = `${weekFrom}:${summaryRevision}:${attempt}`
-
-  const [weekState, setWeekState] = useState(null)
-  useEffect(() => {
-    const controller = new AbortController()
-    setWeekState({ key: weekKey, daily: null, loading: true, error: null })
-    api.getDailyTotals(weekFrom, weekTo, { signal: controller.signal })
-      .then((daily) => {
-        if (!Array.isArray(daily)) throw new Error('Сервер вернул некорректные итоги недели')
-        if (!controller.signal.aborted) {
-          setWeekState({ key: weekKey, daily, loading: false, error: null })
-        }
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted) {
-          setWeekState({ key: weekKey, daily: null, loading: false, error: error.message })
-        }
-      })
-    return () => controller.abort()
-  }, [weekFrom, weekTo, weekKey])
-
-  const activeState = weekState?.key === weekKey ? weekState : null
+  const weekFrom = weekMonday.toISOString()
+  const { data: daily, error } = week
+  const loading = !daily && !error
   const days = useMemo(() => {
-    const map = new Map((activeState?.daily ?? []).map(row => [row.date, row]))
+    const map = new Map((daily ?? []).map(row => [row.date, row]))
     return Array.from({ length: 7 }, (_, i) => {
       const date = new Date(weekMonday.getFullYear(), weekMonday.getMonth(), weekMonday.getDate() + i)
       const dateStr = toDateInput(date)
@@ -129,15 +96,14 @@ export default function HistoryWeekView({
         date,
         dateStr,
         label: WEEKDAYS_SHORT[i],
-        total: entry?.amount ?? 0,
-        count: entry?.count ?? 0,
+        total: daily ? entry?.amount ?? 0 : null,
         future: date > today,
         isToday: date.getTime() === today.getTime(),
       }
     })
-  }, [activeState?.daily, weekMonday, today])
+  }, [daily, weekMonday, today])
 
-  const weekTotal = activeState?.daily
+  const weekTotal = daily
     ? days.reduce((sum, d) => sum + d.total, 0)
     : null
 
@@ -149,14 +115,12 @@ export default function HistoryWeekView({
     for (let i = days.length - 1; i >= 0; i--) {
       if (!days[i].future && days[i].total > 0) return i
     }
-    const lastPast = days.findLastIndex(d => !d.future)
-    return lastPast >= 0 ? lastPast : 0
+    return days.length - 1
   }, [days, offset])
 
   const [selection, setSelection] = useState({ weekFrom, index: null })
-  const selectedIdx = selection.weekFrom === weekFrom && selection.index !== null
-    ? selection.index
-    : defaultDayIndex
+  const hasSelection = selection.weekFrom === weekFrom && selection.index !== null
+  const selectedIdx = hasSelection ? selection.index : defaultDayIndex
   const selectedDay = days[selectedIdx] ?? days[0]
 
   const barRefs = useRef([])
@@ -226,12 +190,12 @@ export default function HistoryWeekView({
 
       {/* Weekly total + 7-bar chart card */}
       <div className="qg-stats-card p-[18px]">
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div
             aria-live="polite"
             className="text-[29px] font-bold leading-tight tracking-[-0.03em] text-[var(--qg-primary)]"
           >
-            {activeState?.loading && weekTotal === null
+            {loading
               ? <span className="skeleton inline-block h-8 w-36 align-middle" />
               : <MoneyAmount rub={weekTotal} />}
           </div>
@@ -240,12 +204,12 @@ export default function HistoryWeekView({
           )}
         </div>
 
-        {activeState?.error && (
+        {error && (
           <div className="mt-2 text-[12px] text-[var(--qg-secondary)]">
-            <p role="alert">Не удалось загрузить итоги недели: {activeState.error}</p>
+            <p role="alert">Не удалось загрузить итоги недели: {error}</p>
             <button
               type="button"
-              onClick={() => setAttempt(a => a + 1)}
+              onClick={week.retry}
               className="mt-1 font-semibold text-[var(--qg-accent)] underline"
             >
               Повторить
@@ -273,8 +237,8 @@ export default function HistoryWeekView({
             const dayAria = d.future
               ? `${formatDayCardTitle(d.date)} — будущая дата`
               : `${formatDayCardTitle(d.date)}: ${
-                d.total === 0
-                  ? '0 ₽, без расходов'
+                d.total === 0 && !hidden
+                  ? `${formatDisplayText(0, { currency, rate })}, без расходов`
                   : formatDisplayText(d.total, { currency, rate, hidden })
               }`
 
@@ -298,6 +262,7 @@ export default function HistoryWeekView({
                     className="block w-[22px] sm:w-[24px] transition-[height,background,opacity] duration-200"
                     style={{
                       height: barH,
+                      visibility: hidden || d.total === null ? 'hidden' : 'visible',
                       borderRadius: d.future ? 2 : hasSpend ? 7 : 3,
                       background: d.future
                         ? 'transparent'
@@ -330,7 +295,7 @@ export default function HistoryWeekView({
     </div>
   )
 
-  const selectedDayCard = (
+  const selectedDayCard = loading && offset > 0 && !hasSelection ? null : (
     <SelectedDayOperationsCard
       day={selectedDay}
       inMemoryRows={inMemoryRows}

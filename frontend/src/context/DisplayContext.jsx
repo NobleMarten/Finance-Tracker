@@ -26,7 +26,7 @@ export function DisplayProvider({ reports, children }) {
   const rateReport = useReport(reports, 'getRate', 'RUB', 'USD')
 
   const rawRate = rateReport.data?.rate
-  const rateAvailable = isValidRate(rawRate)
+  const rateAvailable = !rateReport.error && isValidRate(rawRate)
   const rate = rateAvailable ? rawRate : null
   const currency = requestedCurrency === 'USD' && rateAvailable ? 'USD' : 'RUB'
 

@@ -333,6 +333,7 @@
 
 /* ─── QuietGlass Surfaces (no blur, no continuous animations) ─── */
 .qg-atmosphere {
+  --dock-clearance: 32px;
   background-color: var(--qg-base);
   background-image:
     radial-gradient(84% 38% at 30% -4%, var(--qg-aura) 0%, var(--qg-dusk) 50%, transparent 100%),
@@ -384,8 +385,21 @@
   border-radius: 23px;
 }
 
+.qg-dock {
+  padding-bottom: var(--dock-inset, max(16px, env(safe-area-inset-bottom)));
+}
+
+/* Keep the scrollport above the dock. Only the last few pixels fade. */
+.qg-dock::before {
+  content: '';
+  position: absolute;
+  inset: -24px 0 100%;
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--qg-base));
+}
+
 .qg-nav-dock {
-  background: linear-gradient(142deg, rgba(37, 35, 42, 0.988) 0%, rgba(16, 16, 21, 0.98) 50%, rgba(31, 29, 35, 0.988) 100%);
+  background: linear-gradient(142deg, rgba(37, 35, 42, 0.90) 0%, rgba(16, 16, 21, 0.84) 50%, rgba(31, 29, 35, 0.90) 100%);
   border: 1px solid rgba(255, 255, 255, 0.188);
   box-shadow: 0 4px 22px rgba(0, 0, 0, 0.6);
   border-radius: 31px;
@@ -599,6 +613,11 @@ input, button, select, textarea {
   transition: border-color 0.15s, background-color 0.15s;
 }
 
+@media (max-width: 1023px) {
+  /* Avoid Safari zooming into small text inputs on focus. */
+  .auth-input { font-size: 16px; }
+}
+
 .auth-input::placeholder {
   color: var(--qg-quiet);
   opacity: 0.72;
@@ -628,7 +647,7 @@ input, button, select, textarea {
     var(--skeleton-a) 75%
   );
   background-size: 200% 100%;
-  animation: shimmer 1.8s ease-in-out infinite;
+  animation: shimmer 1.8s ease-in-out 3;
   border-radius: var(--radius-sm);
 }
 
@@ -646,4 +665,34 @@ input, button, select, textarea {
   html.standalone {
     background: var(--qg-base);
   }
+}
+
+.qg-total [data-count]::before { content: attr(data-count); }
+.qg-total [data-count] + span { opacity: 0; }
+
+@media (pointer: coarse) {
+  html { touch-action: pan-x pan-y; }
+  input, textarea, select { font-size: max(16px, 1em); }
+}
+
+@keyframes qg-rise {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes qg-reveal {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-chart="waiting"] .qg-bar { transform: scaleY(0); }
+  [data-chart="visible"] .qg-bar {
+    animation: qg-rise 420ms cubic-bezier(.2,.8,.25,1) var(--delay, 0ms) backwards;
+  }
+  .qg-bar { transform-origin: center bottom; }
+  .qg-heatmap { animation: qg-reveal 260ms ease-out backwards; }
+}
+
+[data-compact="true"] .qg-tx-row {
+  padding-block: 4px;
+  min-height: 44px;
 }

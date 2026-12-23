@@ -1,3 +1,4 @@
+import { usePreference } from './lib/preferences'
 import { useMemo, useRef, useState } from 'react'
 import { useTransactions } from './hooks/useTransactions'
 import { useIsDesktop } from './hooks/useMediaQuery'
@@ -8,12 +9,12 @@ import EditExpense from './components/EditExpense'
 import Stats from './components/Stats'
 import BottomNav from './components/BottomNav'
 import TopNav from './components/TopNav'
+import SettingsSheet from './components/SettingsSheet'
 import ProfileSheet from './components/ProfileSheet'
 import ResponsiveSheet from './components/ResponsiveSheet'
 import Toast from './components/Toast'
 import OfflineBanner from './components/OfflineBanner'
 import ApiTokens from './components/ApiTokens'
-import { fmtRub } from './utils/format'
 import { useAuth } from './context/AuthContext'
 import { DisplayProvider } from './context/DisplayContext'
 import { useReports } from './hooks/useReports'
@@ -21,6 +22,7 @@ import { dayLabel, todayInput } from './utils/date'
 import { repeatPick } from './utils/repeatPick'
 
 export default function App() {
+  const compact = usePreference('compact')
   const [screen, setScreen] = useState(0)
   const {
     transactions, loading, error, add, update, remove, refresh,
@@ -44,6 +46,7 @@ export default function App() {
   const [historyView, setHistoryView] = useState({ seg: 0, offset: 0 })
   const [historySearchSeq, setHistorySearchSeq] = useState(0)
   const [tokensOpen, setTokensOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const isDesktop = useIsDesktop()
@@ -69,6 +72,7 @@ export default function App() {
   const navigate = (next) => {
     if (next === 2) { openAdd(); return }
     setScrolled(false)
+    setHistorySearchSeq(0)
     setScreen(next)
   }
 
@@ -79,8 +83,8 @@ export default function App() {
   }
 
   const handleManualRefresh = async () => {
-    await refresh()
-    showToast('Данные обновлены')
+    const refreshed = await refresh()
+    if (refreshed) showToast('Данные обновлены')
   }
 
   // Let the profile sheet finish closing before the tokens sheet slides up.
@@ -94,7 +98,7 @@ export default function App() {
       throw e
     }
     const when = data.date && data.date !== todayInput() ? ` · ${dayLabel(data.date)}` : ''
-    showToast(`+${fmtRub(data.amount)} добавлено${when}`)
+    showToast(`Расход добавлен${when}`)
     setAddOpen(false)
   }
 
@@ -130,11 +134,13 @@ export default function App() {
           onOpenSearch={openHistorySearch}
           onAdd={openAdd}
           onOpenProfile={() => setProfileOpen(true)}
+          onOpenSettings={() => setSettingsOpen(true)}
           desktop={isDesktop}
         />
       )}
       {screen === 1 && (
         <History
+          reports={reports}
           key={reports.calendar}
           summaryRevision={summaryRevision}
           transactions={transactions}
@@ -167,6 +173,7 @@ export default function App() {
 
   const overlays = (
     <>
+      <SettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} />
       <ProfileSheet
         open={profileOpen}
         onOpenChange={setProfileOpen}
@@ -224,12 +231,13 @@ export default function App() {
   return (
     <DisplayProvider reports={reports}>
       {isDesktop ? (
-        <div className="qg-atmosphere fixed inset-0 flex flex-col overflow-y-auto">
+        <div data-compact={compact} className="qg-atmosphere fixed inset-0 flex flex-col overflow-y-auto">
           <TopNav
             screen={screen}
             onNavigate={navigate}
             onAdd={() => openAdd()}
             onOpenProfile={() => setProfileOpen(true)}
+            onOpenSettings={() => setSettingsOpen(true)}
           />
           <OfflineBanner message={error} onRetry={refresh} desktop />
           <main className="flex flex-1 min-h-0 flex-col">
@@ -246,7 +254,7 @@ export default function App() {
           className="app-frame flex justify-center overflow-hidden"
           style={{ background: 'var(--qg-base)' }}
         >
-          <div className="qg-atmosphere relative flex h-full w-full max-w-md flex-col overflow-hidden">
+          <div data-compact={compact} className="qg-atmosphere relative flex h-full w-full max-w-md flex-col overflow-hidden">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 top-0 z-30 transition-opacity duration-200"

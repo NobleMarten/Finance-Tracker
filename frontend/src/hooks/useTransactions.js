@@ -71,6 +71,7 @@ export function useTransactions() {
       const data = await api.getTransactions({ limit: PAGE_SIZE, signal: controller.signal })
       if (version !== generation.current || controller.signal.aborted) return
       commit({ ...readPage(data), ready: true })
+      return true
     } catch (e) {
       if (version === generation.current && !controller.signal.aborted) setError(e.message)
     } finally {

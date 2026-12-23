@@ -1,17 +1,18 @@
 import { useState } from 'react'
-import { fmtRub } from '../utils/format'
+import { useDisplay } from '../context/DisplayContext'
 import { MONTHS_GEN } from '../utils/months'
 
 // A chart is one Tab stop, even when the year has hundreds of spending days.
 // The SVG data points appear in chronological order in both layouts.
 export function useChartDays(days, onOpen) {
+  const { formatPlain } = useDisplay()
   const [focused, setFocused] = useState(null)
   const entry = days.includes(focused) ? focused : days[0]
 
   return (key, month, day, amount) => ({
     role: 'button',
     tabIndex: key === entry ? 0 : -1,
-    'aria-label': `${day} ${MONTHS_GEN[month - 1]}, ${fmtRub(amount)}`,
+    'aria-label': `${day} ${MONTHS_GEN[month - 1]}, ${formatPlain(amount)}`,
     onFocus: () => setFocused(key),
     onKeyDown: event => {
       if (event.altKey || event.ctrlKey || event.metaKey) return

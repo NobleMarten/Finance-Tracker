@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Plus, Settings } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { cn } from '@/lib/utils'
 
@@ -9,7 +9,7 @@ const NAV = [
 ]
 
 /** Desktop QuietGlass top bar (solid dark translucent bar without backdrop-filter blur). */
-export default function TopNav({ screen, onNavigate, onAdd, onOpenProfile }) {
+export default function TopNav({ screen, onNavigate, onAdd, onOpenProfile, onOpenSettings }) {
   const { user } = useAuth()
   const initial = user?.email?.trim()[0]?.toUpperCase() ?? '?'
 
@@ -68,6 +68,10 @@ export default function TopNav({ screen, onNavigate, onAdd, onOpenProfile }) {
             className="qg-profile-btn flex h-9 w-9 items-center justify-center rounded-full text-[13px] font-bold text-[var(--qg-primary)] transition-transform active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
           >
             {initial}
+          </button>
+          <button type="button" aria-label="Настройки" onClick={onOpenSettings}
+            className="qg-profile-btn grid h-9 w-9 place-items-center rounded-full text-[var(--qg-primary)] active:scale-95">
+            <Settings size={19} />
           </button>
         </div>
       </div>

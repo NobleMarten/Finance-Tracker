@@ -1,12 +1,9 @@
-import { useState } from 'react'
-import { KeyRound, LogOut, ChevronRight, Check, RefreshCw, X } from 'lucide-react'
+import { KeyRound, LogOut, ChevronRight, RefreshCw, X } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { useIsDesktop } from '@/hooks/useMediaQuery'
-import { THEMES, getTheme, applyTheme } from '@/lib/theme'
-import { cn } from '@/lib/utils'
 import ResponsiveSheet from './ResponsiveSheet'
 
-/** Profile: account summary, 4 QuietGlass themes (a/b/c/d), manual refresh, API tokens, sign out. */
+/** Profile: account summary, manual refresh, API tokens, sign out. */
 export default function ProfileSheet({ open, onOpenChange, onOpenTokens, onRefresh }) {
   const { user, logout } = useAuth()
   const isDesktop = useIsDesktop()
@@ -47,9 +44,7 @@ export default function ProfileSheet({ open, onOpenChange, onOpenTokens, onRefre
           )}
         </div>
 
-        <ThemePicker />
-
-        <div className="qg-glass-card mt-6 overflow-hidden">
+        <div className="qg-glass-card mt-5 overflow-hidden">
           {onRefresh && (
             <>
               <Row
@@ -103,58 +98,5 @@ function Row({ icon, label, onClick, danger = false }) {
       </span>
       {!danger && <ChevronRight className="h-4 w-4 text-[var(--qg-quiet)]" />}
     </button>
-  )
-}
-
-function ThemePicker() {
-  const [current, setCurrent] = useState(getTheme)
-  const pick = (id) => { applyTheme(id); setCurrent(id) }
-
-  return (
-    <div className="mt-6">
-      <div className="mb-2.5 px-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--qg-quiet)]">
-        Тема
-      </div>
-      <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Тема оформления">
-        {THEMES.map(({ id, label, swatch }) => {
-          const active = current === id
-          return (
-            <label key={id} className="group flex cursor-pointer flex-col items-center gap-1.5">
-              <input
-                type="radio"
-                name="theme"
-                className="peer sr-only"
-                value={id}
-                checked={active}
-                onChange={() => pick(id)}
-              />
-              <span
-                className={cn(
-                  'relative flex h-[58px] w-full items-center justify-center rounded-[18px] transition-[box-shadow,transform] duration-200 group-active:scale-95 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--qg-accent)]',
-                  active
-                    ? 'ring-2 ring-[var(--qg-accent)] ring-offset-2 ring-offset-[var(--qg-base)]'
-                    : 'border border-white/[0.12]',
-                )}
-                style={{ background: swatch }}
-              >
-                {active && (
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#12101a] shadow-sm">
-                    <Check className="h-3.5 w-3.5" strokeWidth={3} />
-                  </span>
-                )}
-              </span>
-              <span
-                className={cn(
-                  'text-[12px] font-semibold',
-                  active ? 'text-[var(--qg-primary)]' : 'text-[var(--qg-quiet)]',
-                )}
-              >
-                {label}
-              </span>
-            </label>
-          )
-        })}
-      </div>
-    </div>
   )
 }
