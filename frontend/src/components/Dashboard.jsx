@@ -1,13 +1,18 @@
-import { useId, useMemo, useState } from 'react'
-import { Plus, CalendarMinus, Repeat2, UserRound, ChevronDown, ChevronRight, Receipt } from 'lucide-react'
+import { forwardRef, useEffect, useId, useMemo, useRef, useState } from 'react'
+import {
+  CalendarDays, CalendarMinus, Check, ChevronDown, ChevronRight, ChevronUp,
+  Eye, EyeOff, Plus, Receipt, Repeat2, Search, UserRound,
+} from 'lucide-react'
 import { useReport } from '../hooks/useReports'
+import { useDisplay } from '../context/DisplayContext'
 import PullToRefresh from './PullToRefresh'
 import { NumberTicker } from './magicui/number-ticker'
-import { Button } from './ui/button'
-import TxRow from './TxRow'
+import MoneyAmount from './MoneyAmount'
+import TxRow, { CategoryTile } from './TxRow'
 import { repeatPick } from '../utils/repeatPick'
 import { dayHeading, toDateInput, yesterdayInput } from '../utils/date'
-import { fmtRub, fmtRubSigned, fmtUsd, greeting, scaledFontSize, titleOf, currentMonth, NO_TITLE } from '../utils/format'
+import { currentMonth, fmtRub, fmtShort, fmtTime, NO_TITLE, titleOf } from '../utils/format'
+import { formatDisplayAmount, scaledHeroSize } from '../utils/currency'
 import { cn } from '@/lib/utils'
 
 const PERIODS = [
@@ -18,7 +23,6 @@ const PERIODS = [
 
 const WEEKDAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
 
-/** Period boundaries + totals, recomputed only when the list changes. */
 function usePeriods(transactions) {
   return useMemo(() => {
     const now = new Date()
@@ -26,102 +30,481 @@ function usePeriods(transactions) {
     const w0 = new Date(d0)
     w0.setDate(d0.getDate() - ((d0.getDay() + 6) % 7))
     const m0 = new Date(now.getFullYear(), now.getMonth(), 1)
-
     const sorted = [...transactions].sort((a, b) => b.ts - a.ts)
-    return { sorted, w0, m0 }
+    return { now, sorted, w0, m0 }
   }, [transactions])
 }
 
-/** Recent rows grouped into «Сегодня» / «Вчера» / «28 октября». */
-function groupByDay(items) {
-  const groups = []
-  for (const t of items) {
-    const key = toDateInput(t.ts)
-    const last = groups[groups.length - 1]
-    if (last && last.key === key) last.items.push(t)
-    else groups.push({ key, label: dayHeading(t.ts), items: [t] })
-  }
-  return groups
+function headerDate(date) {
+  return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
+}
+
+function recentMeta(ts) {
+  return `${dayHeading(ts)}, ${fmtTime(ts)}`
+}
+
+function periodCaption(period) {
+  if (period === 'week') return 'Потрачено за неделю'
+  if (period === 'day') return 'Потрачено за сегодня'
+  return `Потрачено за ${currentMonth()}`
 }
 
 export default function Dashboard({
-  transactions, onEdit, onRefresh, onNavigate, onAdd, onOpenProfile, desktop = false, pagination, reports,
+  transactions, onEdit, onRefresh, onNavigate, onOpenSearch, onAdd, onOpenProfile,
+  desktop = false, pagination, reports,
 }) {
   const [period, setPeriod] = useState('month')
-  const [weekOpen, setWeekOpen] = useState(false)
-  const { sorted, w0, m0 } = usePeriods(transactions)
+  const [currencyOpen, setCurrencyOpen] = useState(false)
+  const [periodOpen, setPeriodOpen] = useState(false)
+  const [usdHint, setUsdHint] = useState(false)
+
+  const { now, sorted, w0, m0 } = usePeriods(transactions)
+  const {
+    currency, setCurrency, rate, rateAvailable, rateError, retryRate, hidden, toggleHidden,
+  } = useDisplay()
+
   const current = useReport(reports, 'getStats', m0.getMonth() + 1, m0.getFullYear())
-  const rate = useReport(reports, 'getRate', 'RUB', 'USD').data?.rate
   const needsEarlier = w0 < m0 && (desktop || period === 'week')
   const earlier = useReport(reports, 'getStats', needsEarlier ? w0.getMonth() + 1 : null, w0.getFullYear())
   const summaryError = current.error || (needsEarlier && earlier.error)
+
   const summary = useMemo(() => {
     if (!current.data) return null
-    const daily = current.data.daily.map(row => {
-      const [year, month, day] = row.date.split('-').map(Number)
-      return { amount: row.amount, ts: new Date(year, month - 1, day) }
-    })
     const start = toDateInput(w0)
     const today = toDateInput(new Date())
     const weekRows = [...current.data.daily, ...(earlier.data?.daily ?? [])]
-    return { daily, totals: {
-      month: current.data.currentmonth,
-      week: w0 < m0 && !earlier.data ? null : weekRows.reduce((sum, row) =>
-        row.date >= start && row.date <= today ? sum + row.amount : sum, 0),
-      day: current.data.daily.find(row => row.date === today)?.amount ?? 0,
-    } }
+    return {
+      totals: {
+        month: current.data.currentmonth,
+        week: w0 < m0 && !earlier.data
+          ? null
+          : weekRows.reduce((sum, row) => (row.date >= start && row.date <= today ? sum + row.amount : sum), 0),
+        day: current.data.daily.find(row => row.date === today)?.amount ?? 0,
+      },
+    }
   }, [current.data, earlier.data, w0, m0])
-
-  const weekTx = useMemo(() => sorted.filter(t => t.ts >= w0).slice(0, 8), [sorted, w0])
-  const recentGroups = useMemo(() => groupByDay(sorted.slice(0, desktop ? 12 : 8)), [sorted, desktop])
-
-  const selectPeriod = (key) => {
-    // A second tap on the active «Неделя» chip opens the week list — the old
-    // dropdown on the week card.
-    if (key === period && key === 'week') { setWeekOpen(o => !o); return }
-    setPeriod(key)
-    setWeekOpen(false)
-  }
 
   const displayedTotals = summary?.totals
   const value = displayedTotals?.[period] ?? null
-
-  // Actions, not destinations: История / Статистика live in the nav already,
-  // and so does the plain «+» — no «Добавить» tile here.
+  const recentItems = useMemo(() => sorted.slice(0, desktop ? 10 : 8), [sorted, desktop])
+  const weekTx = useMemo(() => sorted.filter(t => t.ts >= w0).slice(0, 8), [sorted, w0])
   const repeat = useMemo(() => repeatPick(sorted), [sorted])
-  const actions = [
-    { label: 'Вчера', Icon: CalendarMinus, onClick: () => onAdd?.(yesterdayInput()), aria: 'Добавить расход за вчера' },
+
+  const currencyBtnRef = useRef(null)
+  const currencyMenuRef = useRef(null)
+  const rubOptionRef = useRef(null)
+  const usdOptionRef = useRef(null)
+  const periodBtnRef = useRef(null)
+  const periodMenuRef = useRef(null)
+
+  const panelId = useId()
+  const currencyMenuId = useId()
+  const periodMenuId = useId()
+
+  const closeCurrencyMenu = (restore = true) => {
+    setCurrencyOpen(false)
+    setUsdHint(false)
+    if (restore) {
+      requestAnimationFrame(() => currencyBtnRef.current?.focus({ preventScroll: true }))
+    }
+  }
+
+  const closePeriodMenu = (restore = true) => {
+    setPeriodOpen(false)
+    if (restore) {
+      requestAnimationFrame(() => periodBtnRef.current?.focus({ preventScroll: true }))
+    }
+  }
+
+  const toggleCurrencyMenu = () => {
+    setPeriodOpen(false)
+    if (currencyOpen) {
+      closeCurrencyMenu(true)
+    } else {
+      setUsdHint(false)
+      setCurrencyOpen(true)
+    }
+  }
+
+  const togglePeriodMenu = () => {
+    setCurrencyOpen(false)
+    if (periodOpen) {
+      closePeriodMenu(true)
+    } else {
+      setPeriodOpen(true)
+    }
+  }
+
+  // Focus active currency option on open; Escape / outside click dismisses cleanly.
+  useEffect(() => {
+    if (!currencyOpen) return
+    const target = currency === 'USD' ? usdOptionRef.current : rubOptionRef.current
+    target?.focus({ preventScroll: true })
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closeCurrencyMenu(true)
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        const next = document.activeElement === rubOptionRef.current ? usdOptionRef.current : rubOptionRef.current
+        next?.focus({ preventScroll: true })
+      }
+    }
+    const onPointerDown = (e) => {
+      if (currencyMenuRef.current?.contains(e.target) || currencyBtnRef.current?.contains(e.target)) return
+      closeCurrencyMenu(true)
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointerDown)
+    }
+  }, [currencyOpen, currency])
+
+  // Escape / outside click / arrow keys for period dropdown.
+  useEffect(() => {
+    if (!periodOpen) return
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closePeriodMenu(true)
+      }
+    }
+    const onPointerDown = (e) => {
+      if (periodMenuRef.current?.contains(e.target) || periodBtnRef.current?.contains(e.target)) return
+      closePeriodMenu(true)
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointerDown)
+    }
+  }, [periodOpen])
+
+  const chooseCurrency = (next) => {
+    if (next === 'USD' && !rateAvailable) {
+      setUsdHint(true)
+      retryRate()
+      return
+    }
+    setCurrency(next)
+    closeCurrencyMenu(true)
+  }
+
+  const movePeriodByKey = (event) => {
+    const index = PERIODS.findIndex(p => p.key === period)
+    const next = {
+      ArrowRight: (index + 1) % PERIODS.length,
+      ArrowLeft: (index + PERIODS.length - 1) % PERIODS.length,
+      Home: 0,
+      End: PERIODS.length - 1,
+    }[event.key]
+    if (next === undefined) return
+    event.preventDefault()
+    setPeriod(PERIODS[next].key)
+  }
+
+  const heroFontSize = scaledHeroSize(value, { currency, rate, hidden, desktop })
+  const currentPeriodLabel = PERIODS.find(p => p.key === period)?.label ?? 'Месяц'
+  const heroFormatted = formatDisplayAmount(value, { currency, rate, hidden, withSymbol: false })
+  const currencyBtnAria = hidden
+    ? `Валюта ${currency}, изменить валюту`
+    : `${heroFormatted.main}${heroFormatted.fraction} ${currency}, изменить валюту`
+
+  const quickActions = [
     {
-      // The tile names what it will add («Кофе»), so the guess is visible before the tap.
-      label: repeat?.description || 'Повторить',
-      Icon: Repeat2,
-      onClick: repeat ? () => onAdd?.(null, { amount: repeat.amount, description: repeat.description }) : null,
+      key: 'add',
+      label: 'Добавить',
+      aria: 'Добавить расход',
+      Icon: Plus,
+      primary: true,
+      onClick: () => onAdd?.(),
+    },
+    {
+      key: 'yesterday',
+      label: 'Вчера',
+      aria: 'Добавить расход за вчера',
+      Icon: CalendarMinus,
+      onClick: () => onAdd?.(yesterdayInput()),
+    },
+    {
+      key: 'repeat',
+      label: 'Повторить',
       aria: repeat
         ? `Повторить: ${repeat.description || NO_TITLE}, ${fmtRub(repeat.amount)}`
         : 'Повторить трату',
+      Icon: Repeat2,
+      onClick: repeat ? () => onAdd?.(null, { amount: repeat.amount, description: repeat.description }) : null,
     },
-    { label: 'Профиль', Icon: UserRound, onClick: onOpenProfile },
+    {
+      key: 'search',
+      label: 'Поиск',
+      aria: 'Поиск по операциям',
+      Icon: Search,
+      onClick: () => onOpenSearch?.(),
+    },
   ]
 
-  const hero = (
-    <Hero
-      desktop={desktop}
-      period={period}
-      onSelect={selectPeriod}
-      weekOpen={weekOpen && !desktop}
-      weekTx={weekTx}
-      loadingRows={pagination.refreshing}
-      onEdit={onEdit}
-      summaryError={summaryError}
-      onRetrySummary={() => {
-        if (current.error) current.retry()
-        if (needsEarlier && earlier.error) earlier.retry()
-      }}
-      value={value}
-      usd={fmtUsd(value, rate)}
-      actions={actions}
-      sparkline={period === 'month' && summary ? <MonthSparkline transactions={summary.daily} monthStart={m0} height={desktop ? 64 : 48} /> : null}
-    />
+  const heroBlock = (
+    <div className={cn('relative', desktop ? 'qg-stats-card px-8 pb-7 pt-7' : 'px-[19px]')}>
+      {/* Mobile top bar: 44x44 profile button on left, local date strictly centered, right open. */}
+      {!desktop && (
+        <div
+          className="grid grid-cols-[44px_1fr_44px] items-center"
+          style={{ paddingTop: 'calc(env(safe-area-inset-top) + 14px)' }}
+        >
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            aria-label="Профиль"
+            className="qg-profile-btn flex h-[44px] w-[44px] items-center justify-center rounded-full text-[var(--qg-primary)] transition-transform duration-150 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
+          >
+            <UserRound className="h-[22px] w-[22px]" strokeWidth={1.9} />
+          </button>
+          <div className="truncate text-center text-[17px] font-semibold tracking-[-0.01em] text-[#e5def0]">
+            {headerDate(now)}
+          </div>
+          <div aria-hidden="true" className="h-[44px] w-[44px]" />
+        </div>
+      )}
+
+      {/* Period caption + Eye toggle */}
+      <div className={cn('flex items-center justify-center gap-1', desktop ? 'mt-0' : 'mt-[14px]')}>
+        <span className="text-[14.5px] font-medium tracking-[-0.01em] text-[var(--qg-secondary)]">
+          {periodCaption(period)}
+        </span>
+        <button
+          type="button"
+          onClick={toggleHidden}
+          aria-label={hidden ? 'Показать финансовые суммы' : 'Скрыть финансовые суммы'}
+          aria-pressed={hidden}
+          className="flex h-[32px] w-[32px] items-center justify-center rounded-full text-[var(--qg-quiet)] transition-colors hover:bg-white/[0.06] hover:text-[var(--qg-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
+        >
+          {hidden
+            ? <EyeOff className="h-[17px] w-[17px]" strokeWidth={1.9} />
+            : <Eye className="h-[17px] w-[17px]" strokeWidth={1.9} />}
+        </button>
+      </div>
+
+      {/* Centered total + Currency trigger (>=44px height) */}
+      <div className="relative mt-[2px] flex flex-col items-center">
+        <div
+          role="tabpanel"
+          id={panelId}
+          aria-label={periodCaption(period)}
+          tabIndex={0}
+          className="flex max-w-full items-center justify-center gap-1.5 outline-none focus-visible:ring-2 focus-visible:ring-[var(--qg-accent)] rounded-2xl px-1"
+        >
+          <div
+            aria-live="polite"
+            className="whitespace-nowrap font-extrabold leading-[1.08] tracking-[-0.04em] tabular-nums text-[var(--qg-primary)]"
+            style={{ fontSize: heroFontSize }}
+          >
+            {hidden ? (
+              <span aria-label="Сумма скрыта">••••</span>
+            ) : value === null ? (
+              <span aria-label={summaryError ? 'Итог недоступен' : 'Итог загружается'}>
+                —<span className="sr-only">{currency === 'USD' ? ' $' : ' ₽'}</span>
+              </span>
+            ) : currency === 'RUB' ? (
+              <>
+                <NumberTicker value={value} format={fmtShort} />
+                <span className="sr-only"> ₽</span>
+              </>
+            ) : (
+              <MoneyAmount
+                rub={value}
+                withSymbol={false}
+                fractionClassName="text-[#a19aa9]"
+              />
+            )}
+          </div>
+
+          <button
+            ref={currencyBtnRef}
+            type="button"
+            onClick={toggleCurrencyMenu}
+            aria-haspopup="dialog"
+            aria-expanded={currencyOpen}
+            aria-controls={currencyMenuId}
+            aria-label={currencyBtnAria}
+            className="flex min-h-[45px] flex-shrink-0 items-center gap-1 rounded-2xl px-2 text-[18px] font-semibold tracking-[-0.01em] text-[var(--qg-primary)] transition-colors hover:bg-white/[0.06] active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
+          >
+            <span>{currency}</span>
+            {currencyOpen
+              ? <ChevronUp className="h-[17px] w-[17px]" strokeWidth={2.2} />
+              : <ChevronDown className="h-[17px] w-[17px]" strokeWidth={2.2} />}
+          </button>
+        </div>
+
+        {/* Currency dropdown popover + dark gradient shade */}
+        {currencyOpen && (
+          <>
+            <div
+              aria-hidden="true"
+              onClick={() => closeCurrencyMenu(true)}
+              className="fixed inset-0 z-30"
+              style={{
+                background: 'linear-gradient(180deg, rgba(4,3,8,0.12) 0%, rgba(4,3,8,0.56) 30%, rgba(4,3,8,0.66) 100%)',
+              }}
+            />
+            <div
+              ref={currencyMenuRef}
+              id={currencyMenuId}
+              role="dialog"
+              aria-label="Валюта отображения"
+              className="qg-popover absolute top-full z-40 mt-2 w-[248px] max-w-[calc(100vw-32px)] p-[7px] animate-scale-in"
+            >
+              <CurrencyOption
+                ref={rubOptionRef}
+                symbol="₽"
+                code="RUB"
+                name="Российский рубль"
+                active={currency === 'RUB'}
+                onClick={() => chooseCurrency('RUB')}
+              />
+              <CurrencyOption
+                ref={usdOptionRef}
+                symbol="$"
+                code="USD"
+                name={rateAvailable ? 'Доллар США' : 'Доллар США · курс недоступен'}
+                active={currency === 'USD'}
+                unavailable={!rateAvailable}
+                onClick={() => chooseCurrency('USD')}
+              />
+              {(usdHint || (!rateAvailable && rateError)) && (
+                <div role="alert" className="mt-1.5 rounded-xl bg-white/[0.05] px-3 py-2 text-[12px] leading-snug text-[var(--qg-secondary)]">
+                  <div>
+                    Курс USD сейчас недоступен{rateError ? `: ${rateError}` : ''}. Суммы остаются в RUB.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={retryRate}
+                    className="mt-1 font-semibold text-[var(--qg-accent)] underline underline-offset-4"
+                  >
+                    Обновить курс
+                  </button>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {summaryError && (
+          <div className="mt-2 text-center text-[12px] text-[var(--qg-secondary)]">
+            <p role="alert">Не удалось загрузить итог: {summaryError}</p>
+            <button
+              type="button"
+              onClick={() => {
+                if (current.error) current.retry()
+                if (needsEarlier && earlier.error) earlier.retry()
+              }}
+              className="mt-1 rounded px-2 py-0.5 font-semibold text-[var(--qg-accent)] underline"
+            >
+              Повторить
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Layered periodStrip tucked behind the quick actions glass panel */}
+      <div className={cn('relative', desktop ? 'mx-auto mt-6 max-w-[420px]' : 'mt-[18px]')}>
+        <div className="qg-ribbon relative z-10 mx-[10px] flex h-[76px] items-start justify-between gap-2 px-3.5 pt-[10px]">
+          <button
+            ref={periodBtnRef}
+            type="button"
+            onClick={togglePeriodMenu}
+            onKeyDown={movePeriodByKey}
+            aria-haspopup="listbox"
+            aria-expanded={periodOpen}
+            aria-controls={periodMenuId}
+            aria-label={`Период: ${currentPeriodLabel}. Изменить`}
+            className="-ml-1.5 -mt-2 flex min-h-[44px] items-center gap-1.5 rounded-xl px-2 text-[14px] font-bold tracking-[-0.01em] text-[var(--qg-primary)] transition-colors hover:bg-white/[0.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          >
+            <CalendarDays className="h-[18px] w-[18px] flex-shrink-0" strokeWidth={2} />
+            <span>{currentPeriodLabel}</span>
+            {periodOpen
+              ? <ChevronUp className="h-[14px] w-[14px] flex-shrink-0" strokeWidth={2.2} />
+              : <ChevronDown className="h-[14px] w-[14px] flex-shrink-0" strokeWidth={2.2} />}
+          </button>
+
+          <div className="flex items-center gap-2 whitespace-nowrap pt-[2px] text-[14px] font-semibold tracking-[-0.01em] text-[#f6f2fa]">
+            <span className="text-white/85">Сегодня</span>
+            <MoneyAmount rub={displayedTotals?.day ?? null} />
+          </div>
+        </div>
+
+        {/* Period dropdown floats above both periodStrip and quick panel */}
+        {periodOpen && (
+          <div
+            ref={periodMenuRef}
+            id={periodMenuId}
+            role="listbox"
+            aria-label="Период"
+            className="qg-popover absolute left-[14px] top-[46px] z-40 w-[176px] p-1.5 animate-scale-in"
+          >
+            {PERIODS.map(({ key, label }) => {
+              const selected = key === period
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  onClick={() => {
+                    setPeriod(key)
+                    closePeriodMenu(true)
+                  }}
+                  className={cn(
+                    'flex min-h-[42px] w-full items-center justify-between rounded-[14px] px-3 text-[14px] font-semibold transition-colors',
+                    selected
+                      ? 'bg-white/[0.08] text-[var(--qg-primary)]'
+                      : 'text-[var(--qg-secondary)] hover:bg-white/[0.05] hover:text-[var(--qg-primary)]',
+                  )}
+                >
+                  <span>{label}</span>
+                  {selected && <Check className="h-4 w-4 text-[var(--qg-accent)]" strokeWidth={2.4} />}
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        {/* Quick actions panel overlapping periodStrip by 34px */}
+        <div className="qg-quick-panel relative z-20 -mt-[34px] grid min-h-[101px] grid-cols-4 items-start px-1.5 py-[13px]">
+          {quickActions.map(({ key, label, aria, Icon, primary, onClick }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={onClick ?? undefined}
+              disabled={!onClick}
+              aria-label={aria}
+              className="group relative z-10 flex min-w-0 flex-col items-center gap-[7px] disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)] rounded-2xl"
+            >
+              <span
+                className={cn(
+                  'flex h-[52px] w-[52px] items-center justify-center rounded-full transition-transform duration-150 group-active:scale-90',
+                  primary ? 'qg-disc-primary text-white' : 'qg-disc text-[#f1edf3]',
+                )}
+              >
+                <Icon className="h-[24px] w-[24px]" strokeWidth={primary ? 2.3 : 1.9} />
+              </span>
+              <span
+                className={cn(
+                  'max-w-full truncate px-0.5 text-[12.5px] font-semibold leading-tight tracking-[-0.01em]',
+                  primary ? 'text-[var(--qg-primary)]' : 'text-[#dad5df]',
+                )}
+              >
+                {label}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
   )
 
   if (desktop) {
@@ -129,25 +512,31 @@ export default function Dashboard({
       <div className="mx-auto w-full max-w-5xl px-6 pb-16 pt-8">
         <div className="grid grid-cols-3 items-start gap-5">
           <div className="col-span-2 flex min-w-0 flex-col gap-5">
-            {hero}
-            <section className="rounded-2xl bg-card px-6 pb-4 pt-5 shadow-soft">
+            {heroBlock}
+            <section className="qg-glass-card px-5 pb-3 pt-4">
               <RecentHeader onAll={() => onNavigate?.(1)} />
-              {pagination.hasMore && <p className="mb-3 text-[12px] text-muted-foreground">Более ранние траты можно загрузить в истории.</p>}
-              <RecentList loading={pagination.refreshing} groups={recentGroups} onEdit={onEdit} onAdd={() => onAdd?.()} />
+              {pagination.hasMore && (
+                <p className="mb-2 text-[12px] text-[var(--qg-quiet)]">Более ранние траты можно загрузить в истории.</p>
+              )}
+              <RecentList loading={pagination.refreshing} items={recentItems} onEdit={onEdit} onAdd={() => onAdd?.()} />
             </section>
           </div>
           <aside className="flex min-w-0 flex-col gap-5">
-            <section className="rounded-2xl bg-card px-5 pb-3 pt-5 shadow-soft">
-              <div className="mb-2 flex items-baseline justify-between">
-                <h2 className="text-[17px] font-bold tracking-tight">На этой неделе</h2>
-                <span className="text-[13px] font-semibold tabular-nums text-muted-foreground">{displayedTotals?.week != null ? fmtRub(displayedTotals.week) : '—'}</span>
+            <section className="qg-glass-card px-5 pb-3 pt-4">
+              <div className="mb-2 flex items-baseline justify-between gap-2">
+                <h2 className="text-[17px] font-bold tracking-tight text-[var(--qg-primary)]">На этой неделе</h2>
+                <MoneyAmount
+                  rub={displayedTotals?.week ?? null}
+                  className="text-[13px] font-semibold text-[var(--qg-accent)]"
+                />
               </div>
               <WeekList items={weekTx} onEdit={onEdit} loading={pagination.refreshing} />
             </section>
-            <section className="rounded-2xl bg-card p-5 shadow-soft">
-              <div className="text-[12px] font-semibold text-muted-foreground">Сегодня</div>
-              <div className="mt-1 text-[26px] font-semibold tracking-tight tabular-nums">{displayedTotals ? fmtRub(displayedTotals.day) : '—'}</div>
-              <div className="mt-0.5 h-4 text-[12px] text-muted-foreground">{displayedTotals && fmtUsd(displayedTotals.day, rate) ? `≈ ${fmtUsd(displayedTotals.day, rate)}` : ''}</div>
+            <section className="qg-glass-card p-5">
+              <div className="text-[12px] font-semibold text-[var(--qg-quiet)]">Сегодня</div>
+              <div className="mt-1 text-[26px] font-bold tracking-tight text-[var(--qg-primary)]">
+                <MoneyAmount rub={displayedTotals?.day ?? null} />
+              </div>
             </section>
           </aside>
         </div>
@@ -157,160 +546,127 @@ export default function Dashboard({
 
   return (
     <PullToRefresh onRefresh={onRefresh} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      {hero}
-      {/* White sheet, tucked under the header's bottom edge. */}
-      <section className="sheet-flow relative -mt-7 flex-1 rounded-t-[28px] bg-card px-5 pt-6">
-        <RecentHeader onAll={() => onNavigate?.(1)} />
-        {pagination.hasMore && <p className="mb-3 text-[12px] text-muted-foreground">Более ранние траты можно загрузить в истории.</p>}
-        <RecentList loading={pagination.refreshing} groups={recentGroups} onEdit={onEdit} onAdd={() => onAdd?.()} />
-        {/* Clearance for the floating nav, and the fade under it: at the end of
-            the list this is plain white space below the last row; mid-scroll it
-            sticks to the bottom edge and rows dissolve into it instead of
-            being cut by the pill. */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none sticky bottom-0 -mx-5"
-          style={{
-            height: 'calc(env(safe-area-inset-bottom) + 104px)',
-            background: 'linear-gradient(to top, rgb(var(--card)) 0%, rgb(var(--card)) 45%, rgb(var(--card) / 0.85) 65%, rgb(var(--card) / 0) 100%)',
-          }}
-        />
+      {heroBlock}
+
+      {/* Recent operations card immediately below quick actions (no sparkline/widgets on mobile) */}
+      <section className="mt-[24px] px-[19px]">
+        <div className="qg-glass-card px-4 pb-2 pt-[14px]">
+          <RecentHeader onAll={() => onNavigate?.(1)} />
+          <RecentList loading={pagination.refreshing} items={recentItems} onEdit={onEdit} onAdd={() => onAdd?.()} />
+        </div>
       </section>
+
+      {/* Scroll clearance above floating BottomNav so the last row is never occluded */}
+      <div
+        aria-hidden="true"
+        className="flex-shrink-0"
+        style={{ height: 'calc(env(safe-area-inset-bottom) + 98px)' }}
+      />
     </PullToRefresh>
   )
 }
 
-/* ─────────────────────────── header ─────────────────────────── */
+/* ─────────────────────────── Currency Option ─────────────────────────── */
 
-function Hero({
-  desktop, period, onSelect, weekOpen, weekTx, onEdit,
-  value, usd, actions, sparkline, summaryError, onRetrySummary, loadingRows,
-}) {
-  const panelId = useId()
-  const movePeriod = (event, index) => {
-    const next = {
-      ArrowRight: (index + 1) % PERIODS.length,
-      ArrowLeft: (index + PERIODS.length - 1) % PERIODS.length,
-      Home: 0,
-      End: PERIODS.length - 1,
-    }[event.key]
-    if (next === undefined) return
-    event.preventDefault()
-    if (next === index) return
-    event.currentTarget.parentElement.children[next].focus()
-    onSelect(PERIODS[next].key)
-  }
-
+const CurrencyOption = forwardRef(function CurrencyOption(
+  { symbol, code, name, active, unavailable = false, onClick },
+  ref,
+) {
   return (
-    <header
-      className={cn('mesh on-navy flex-shrink-0 text-white', desktop ? 'rounded-3xl px-8 pb-7 pt-7 shadow-[0_24px_48px_-24px_rgba(14,20,48,0.6)]' : 'px-5 pb-12')}
-      style={{
-        paddingTop: desktop ? undefined : 'calc(env(safe-area-inset-top) + 18px)',
-      }}
+    <button
+      ref={ref}
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        'flex h-[58px] w-full items-center gap-2.5 rounded-[17px] px-2.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]',
+        active ? 'bg-white/[0.05] border border-white/[0.04]' : 'border border-transparent hover:bg-white/[0.04]',
+        unavailable && 'opacity-70',
+      )}
     >
-      {/* Top row: greeting. Profile lives in the action tiles (mobile) / top nav (desktop). */}
-      <div className="min-w-0">
-        <div className="text-[12px] font-medium capitalize text-white/90">{currentMonth()}</div>
-        <div className="text-[15px] font-semibold tracking-tight">{greeting()}</div>
-      </div>
-
-      {/* Period switch — labels only; the figure lives once, below. */}
-      <div className="mt-5 flex gap-1.5" role="tablist" aria-label="Период">
-        {PERIODS.map(({ key, label }, index) => {
-          const active = period === key
-          return (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              id={panelId + '-' + key}
-              aria-controls={panelId}
-              tabIndex={active ? 0 : -1}
-              onKeyDown={event => movePeriod(event, index)}
-              aria-selected={active}
-              aria-expanded={key === 'week' && !desktop ? weekOpen : undefined}
-              onClick={() => onSelect(key)}
-              className={cn(
-                'flex h-8 flex-shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition-colors duration-200',
-                active ? 'border-white bg-white text-primary' : 'glass text-white/85',
-              )}
-            >
-              <span>{label}</span>
-              {key === 'week' && active && !desktop && (
-                <ChevronDown className={cn('-mr-1 h-3.5 w-3.5 transition-transform duration-300', weekOpen && 'rotate-180')} strokeWidth={2.4} />
-              )}
-            </button>
-          )
-        })}
-      </div>
-
-      {/* Big amount */}
-      <div className="mt-6" role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + period} tabIndex={0}>
-        {summaryError && <div className="mb-3 text-[12px] text-white/80">
-          <p role="alert">Не удалось загрузить итог: {summaryError}</p>
-          <button type="button" onClick={onRetrySummary} className="mt-1 rounded px-1 py-1 font-semibold underline">Повторить</button>
-        </div>}
-        <div
-          className="whitespace-nowrap font-semibold leading-none tracking-[-0.03em] tabular-nums"
-          style={{ fontSize: scaledFontSize(value, desktop ? 52 : 44, 28, 8) }}
-          aria-live="polite"
-        >
-          {value === null
-            ? <span aria-label={summaryError ? 'Итог недоступен' : 'Итог загружается'}>— ₽</span>
-            : <NumberTicker value={value} format={fmtRub} />}
-        </div>
-        <div className="mt-2 h-4 text-[13px] font-medium tabular-nums text-white/90">{usd ? `≈ ${usd}` : ''}</div>
-      </div>
-
-      {/* Week list — the old week-card dropdown */}
-      <div
-        className="grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out"
-        style={{ gridTemplateRows: weekOpen ? '1fr' : '0fr', opacity: weekOpen ? 1 : 0, marginTop: weekOpen ? 16 : 0 }}
+      <span
+        aria-hidden="true"
+        className="flex h-[38px] w-[38px] flex-shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.05] text-[20px] font-bold"
+        style={{ color: active ? 'var(--qg-accent)' : 'var(--qg-primary)' }}
       >
-        {/* inert while collapsed: hidden rows must not take focus or clicks. */}
-        <div className="overflow-hidden" {...(weekOpen ? {} : { inert: '' })}>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.07] px-3 py-1.5">
-            <WeekList items={weekTx} onEdit={onEdit} loading={loadingRows} onNavy />
-          </div>
-        </div>
-      </div>
+        {symbol}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-[16px] font-bold leading-tight tracking-[-0.01em] text-[var(--qg-primary)]">
+          {code}
+        </span>
+        <span className="mt-0.5 truncate text-[12px] font-medium text-[var(--qg-secondary)]">
+          {name}
+        </span>
+      </span>
+      {active && <Check className="h-[22px] w-[22px] flex-shrink-0 text-[var(--qg-accent)]" strokeWidth={2.2} />}
+    </button>
+  )
+})
 
-      {/* Content-width: starts and ends on the same margins as the text above. */}
-      {sparkline && <div className="mt-4">{sparkline}</div>}
+/* ─────────────────────────── Recent & Week Lists ─────────────────────────── */
 
-      {/* Actions */}
-      <div className={cn('mt-6 grid grid-cols-3', desktop ? 'max-w-xs gap-4' : 'gap-2')}>
-        {actions.map(({ label, Icon, onClick, primary, aria }, i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={onClick ?? undefined}
-            disabled={!onClick}
-            aria-label={aria ?? label}
-            className="group flex min-w-0 flex-col items-center gap-2 disabled:opacity-40"
-          >
-            <span
-              className={cn(
-                'flex h-14 w-14 items-center justify-center rounded-2xl transition-transform duration-150 group-active:scale-90',
-                primary
-                  ? 'bg-white text-primary shadow-[0_10px_24px_-10px_rgba(0,0,0,0.5)]'
-                  : 'glass text-white',
-              )}
-            >
-              <Icon className="h-[22px] w-[22px]" strokeWidth={primary ? 2.4 : 1.9} />
-            </span>
-            <span className="max-w-full truncate px-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-white/90">{label}</span>
-          </button>
-        ))}
-      </div>
-    </header>
+function RecentHeader({ onAll }) {
+  return (
+    <div className="mb-1.5 flex items-center justify-between gap-2">
+      <h2 className="text-[17px] font-bold tracking-[-0.02em] text-[var(--qg-primary)]">Последние операции</h2>
+      <button
+        type="button"
+        onClick={onAll}
+        className="flex min-h-[36px] items-center gap-0.5 rounded-full pl-2 pr-0.5 text-[14px] font-semibold tracking-[-0.01em] text-[var(--qg-accent)] transition-opacity hover:opacity-85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
+      >
+        <span>Все</span>
+        <ChevronRight className="h-[15px] w-[15px]" strokeWidth={2.2} />
+      </button>
+    </div>
   )
 }
 
-function WeekList({ items, onEdit, onNavy = false, loading }) {
-  if (loading && !items.length) return <p className="py-3 text-center text-xs">Загружаем операции…</p>
+function RecentList({ items, onEdit, onAdd, loading }) {
+  if (loading && !items.length) {
+    return <div role="status" className="py-6 text-center text-[13px] text-[var(--qg-quiet)]">Загружаем операции…</div>
+  }
   if (items.length === 0) {
-    return <p className={cn('py-3 text-center text-[12px]', onNavy ? 'text-white/50' : 'text-muted-foreground')}>На этой неделе трат нет</p>
+    return (
+      <div className="flex flex-col items-center py-8 text-center animate-fade-in">
+        <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/[0.06] text-[var(--qg-accent)]">
+          <Receipt className="h-5 w-5" strokeWidth={1.9} />
+        </span>
+        <p className="text-[15px] font-semibold text-[var(--qg-primary)]">Пока нет трат</p>
+        <p className="mt-1 text-[13px] text-[var(--qg-quiet)]">Добавьте первую — она появится здесь</p>
+        <button
+          type="button"
+          onClick={onAdd}
+          className="qg-action-btn mt-4 inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold active:scale-95"
+        >
+          <Plus className="h-4 w-4" strokeWidth={2.4} />
+          Добавить
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col">
+      {items.map((t, i) => (
+        <TxRow
+          key={t.id}
+          t={t}
+          meta={recentMeta(t.ts)}
+          divider={i > 0}
+          onClick={() => onEdit?.(t)}
+        />
+      ))}
+    </div>
+  )
+}
+
+function WeekList({ items, onEdit, loading }) {
+  if (loading && !items.length) {
+    return <p className="py-3 text-center text-xs text-[var(--qg-quiet)]">Загружаем операции…</p>
+  }
+  if (items.length === 0) {
+    return <p className="py-3 text-center text-[12px] text-[var(--qg-quiet)]">На этой неделе трат нет</p>
   }
   return items.map((t, i) => (
     <button
@@ -318,109 +674,22 @@ function WeekList({ items, onEdit, onNavy = false, loading }) {
       type="button"
       onClick={() => onEdit?.(t)}
       className={cn(
-        'flex w-full items-center gap-3 px-1 py-2 text-left transition-colors',
-        onNavy ? 'hover:bg-white/5' : 'hover:bg-muted',
-        i > 0 && (onNavy ? 'border-t border-white/[0.07]' : 'border-t border-border/60'),
+        'flex w-full items-center gap-2.5 rounded-xl px-1 py-2 text-left transition-colors hover:bg-white/[0.05]',
+        i > 0 && 'border-t border-white/[0.07]',
       )}
     >
-      <span className={cn('w-5 flex-shrink-0 text-[11px] font-semibold', onNavy ? 'text-white/85' : 'text-muted-foreground')}>
+      <CategoryTile title={t.description} size={30} rounded={10} />
+      <span className="w-5 flex-shrink-0 text-[11px] font-semibold uppercase text-[var(--qg-quiet)]">
         {WEEKDAYS[t.ts.getDay()]}
       </span>
-      <span className={cn('min-w-0 flex-1 truncate text-[13px] font-medium', onNavy ? 'text-white/85' : 'text-foreground/80')}>
+      <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[var(--qg-primary)]">
         {titleOf(t)}
       </span>
-      <span className={cn('whitespace-nowrap text-[13px] font-semibold tabular-nums', onNavy ? 'text-white' : 'text-foreground')}>
-        {fmtRubSigned(t.amount)}
-      </span>
+      <MoneyAmount
+        rub={t.amount}
+        signed
+        className="whitespace-nowrap text-[13px] font-semibold text-[var(--qg-primary)]"
+      />
     </button>
   ))
-}
-
-/* ─────────────────────────── recent ─────────────────────────── */
-
-function RecentHeader({ onAll }) {
-  return (
-    <div className="mb-1 flex items-center justify-between">
-      <h2 className="text-[17px] font-bold tracking-tight">Последние операции</h2>
-      <button
-        type="button"
-        onClick={onAll}
-        className="flex items-center gap-0.5 rounded-full py-1 pl-2.5 pr-1.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-      >
-        Все <ChevronRight className="h-4 w-4" />
-      </button>
-    </div>
-  )
-}
-
-function RecentList({ groups, onEdit, onAdd, loading }) {
-  if (loading && !groups.length) return <div role="status" className="py-6 text-center text-sm text-muted-foreground">Загружаем операции…</div>
-  if (groups.length === 0) {
-    return (
-      <div className="flex flex-col items-center py-12 text-center animate-fade-in">
-        <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/[0.06] text-primary">
-          <Receipt className="h-6 w-6" strokeWidth={1.8} />
-        </span>
-        <p className="text-[15px] font-semibold">Пока нет трат</p>
-        <p className="mt-1 text-[13px] text-muted-foreground">Добавьте первую — она появится здесь</p>
-        <Button size="sm" className="mt-5 rounded-full px-4" onClick={onAdd}>
-          <Plus strokeWidth={2.4} /> Добавить
-        </Button>
-      </div>
-    )
-  }
-
-  let index = 0
-  return groups.map(g => (
-    <div key={g.key} className="mt-4 first:mt-3">
-      <div className="mb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{g.label}</div>
-      {g.items.map(t => (
-        <TxRow key={t.id} t={t} onClick={() => onEdit?.(t)} delay={0.05 + (index++) * 0.03} />
-      ))}
-    </div>
-  ))
-}
-
-/* ─────────────────────────── sparkline ─────────────────────────── */
-
-function MonthSparkline({ transactions, monthStart, height = 40 }) {
-  const now = new Date()
-  const todayDay = now.getDate()
-
-  const daily = new Array(todayDay).fill(0)
-  for (const t of transactions) {
-    if (t.ts >= monthStart && t.ts <= now) {
-      const d = t.ts.getDate()
-      if (d >= 1 && d <= todayDay) daily[d - 1] += t.amount
-    }
-  }
-
-  let acc = 0
-  const cumulative = daily.map(v => (acc += v))
-  const max = Math.max(...cumulative, 1)
-  // The first days of a month draw a stub in the corner, not a trend.
-  if (cumulative.length < 5) return null
-
-  // x runs over the elapsed days, so the line always spans the full width
-  // instead of stopping wherever today falls in the month.
-  const W = 320
-  const H = height
-  const PAD = 2
-  const denom = Math.max(1, cumulative.length - 1)
-  const points = cumulative.map((v, i) => [PAD + (i / denom) * (W - 2 * PAD), H - PAD - (v / max) * (H - 2 * PAD)])
-  const line = points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(2)},${y.toFixed(2)}`).join(' ')
-  const area = `${line} L${points[points.length - 1][0].toFixed(2)},${H} L${points[0][0].toFixed(2)},${H} Z`
-
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block w-full animate-fade-in" style={{ height: H }} aria-hidden="true">
-      <defs>
-        <linearGradient id="spark-navy" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#fff" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="#fff" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={area} fill="url(#spark-navy)" />
-      <path d={line} fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ vectorEffect: 'non-scaling-stroke' }} />
-    </svg>
-  )
 }
