@@ -1,54 +1,53 @@
-import { House, Clock3, ChartColumn, Plus } from 'lucide-react'
+import { House, Clock3, ChartNoAxesColumn } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const ITEMS = [
   { screen: 0, label: 'Главная', Icon: House },
   { screen: 1, label: 'История', Icon: Clock3 },
-  { screen: 3, label: 'Статистика', Icon: ChartColumn },
+  { screen: 3, label: 'Статистика', Icon: ChartNoAxesColumn },
 ]
 
 /**
- * Floating white pill: Главная · (+) · История · Статистика.
- * Sits above the home indicator via safe-area; no backdrop-filter (scroll jank on iOS).
+ * QuietGlass floating 3-tab dock: Главная · История · Статистика.
+ * Sits above the iOS home indicator via safe-area; zero backdrop-filter blur;
+ * `touchAction: 'manipulation'` keeps single-tap switching instant on iOS.
  */
-export default function BottomNav({ screen, onNavigate, onAdd }) {
-  const [home, history, stats] = ITEMS
+export default function BottomNav({ screen, onNavigate }) {
   return (
     <nav
       aria-label="Основная навигация"
-      className="absolute left-1/2 z-40 -translate-x-1/2"
-      style={{ bottom: 'max(20px, env(safe-area-inset-bottom))', touchAction: 'manipulation' }}
+      className="pointer-events-none absolute inset-x-0 z-40 flex justify-center px-[19px]"
+      style={{ bottom: 'max(16px, env(safe-area-inset-bottom))', touchAction: 'manipulation' }}
     >
-      <div className="flex items-center gap-1 rounded-full bg-card p-1.5 shadow-float ring-1 ring-black/[0.04]">
-        <NavBtn item={home} active={screen === home.screen} onClick={() => onNavigate(home.screen)} />
-        <button
-          type="button"
-          onClick={onAdd}
-          aria-label="Добавить расход"
-          className="mx-1 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_8px_20px_-6px_rgba(14,20,48,0.6)] transition-transform duration-150 active:scale-90"
-        >
-          <Plus className="h-5 w-5" strokeWidth={2.4} />
-        </button>
-        <NavBtn item={history} active={screen === history.screen} onClick={() => onNavigate(history.screen)} />
-        <NavBtn item={stats} active={screen === stats.screen} onClick={() => onNavigate(stats.screen)} />
+      <div className="qg-nav-dock pointer-events-auto flex h-[62px] w-full max-w-[352px] items-center p-[5px]">
+        {ITEMS.map(({ screen: target, label, Icon }) => {
+          const active = screen === target
+          return (
+            <button
+              key={target}
+              type="button"
+              onClick={() => onNavigate(target)}
+              aria-label={label}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'flex h-[52px] flex-1 flex-col items-center justify-center gap-[3px] rounded-[26px] transition-colors duration-150 active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]',
+                active ? 'text-[var(--qg-primary)]' : 'text-[#bcbac2] hover:text-[var(--qg-primary)]',
+              )}
+              style={active ? {
+                background: 'linear-gradient(120deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.031) 100%)',
+                border: '1px solid rgba(255,255,255,0.05)',
+              } : { border: '1px solid transparent' }}
+            >
+              <Icon
+                className="h-[22px] w-[22px]"
+                strokeWidth={active ? 2.1 : 1.9}
+                style={{ color: active ? 'var(--qg-accent)' : 'currentColor' }}
+              />
+              <span className="text-[11.5px] font-semibold leading-none tracking-[-0.01em]">{label}</span>
+            </button>
+          )
+        })}
       </div>
     </nav>
-  )
-}
-
-function NavBtn({ item: { label, Icon }, active, onClick }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      aria-current={active ? 'page' : undefined}
-      className={cn(
-        'flex h-12 w-12 items-center justify-center rounded-full active:scale-90',
-        active ? 'bg-primary/[0.07] text-primary' : 'text-foreground/40 hover:text-foreground/70',
-      )}
-    >
-      <Icon className="h-[21px] w-[21px]" strokeWidth={active ? 2.2 : 1.9} />
-    </button>
   )
 }
