@@ -153,8 +153,12 @@ export function useTransactions() {
 
   const add = async (payload) => {
     const body = { title: payload.description || '', amount: payload.amount }
-    if (payload.date && payload.date !== todayInput()) body.spent_at = toSpentAt(payload.date)
-    await mutate(() => api.addTransaction(body), (items, created) => [normalize(created), ...items])
+    if (payload.spentAt) body.spent_at = payload.spentAt
+    else if (payload.date && payload.date !== todayInput()) body.spent_at = toSpentAt(payload.date)
+    await mutate(
+      () => api.addTransaction(body),
+      (items, created) => [normalize(created), ...items].sort((a, b) => b.ts - a.ts),
+    )
   }
 
   const update = async (id, payload) => {

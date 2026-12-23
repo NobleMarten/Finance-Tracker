@@ -75,6 +75,24 @@ git diff --check
 - Следующий шаг и исполнитель —
 ```
 
+#### 2026-12-24 · Gemini · Полировка блока А (пункты 1, 2 и 4)
+- Статус — проверено и закоммичено
+- Цель и критерий готовности — зафиксировать предыдущий этап отдельным коммитом (`d9a35aa`) и выполнить пункты А.1 (убрать технический счётчик пагинации при полном списке), А.2 (умные чипы-подсказки названий в «Новый расход» из реальных операций без вызова клавиатуры iOS) и А.4 (безопасная отмена `Отменить` в тосте удаления с восстановлением исходного `spent_at`).
+- Изменения и файлы —
+  - Коммит `d9a35aa`: собраны все предыдущие правки этапов 7–9 и постревью-фиксы (45 файлов, без `docs/` и `frontend/elyx/QuietGlass/`).
+  - Блок А (1, 2, 4): `frontend/src/components/TransactionPagination.jsx`, `History.jsx`, `HistoryWeekView.jsx`, `ExpenseListDetail.jsx`, `frontend/src/utils/titleSuggestions.js`, `frontend/src/utils/titleSuggestions.test.js`, `frontend/src/components/DateChip.jsx`, `ExpenseForm.jsx`, `AddExpense.jsx`, `Toast.jsx`, `frontend/src/hooks/useTransactions.js`, `frontend/src/App.jsx`, `frontend/e2e/stage9-acceptance.spec.js`, `PROGRESS.md`.
+- Команды и результаты —
+  - `node --test src/utils/*.test.js`: 15/15 пройдено (+4 теста `titleSuggestions.test.js`).
+  - `npm run lint`: 0 ошибок, 0 предупреждений.
+  - `npm run build`: успешно (`index-*.js` 146.38 кБ gzip, PWA 68 записей).
+  - `npm run elyx:check` + `elyx diagnostics`: `Finance` 5/5, `Screens` 3/3, 0 ошибок/предупреждений.
+  - `node .agents/skills/impeccable/scripts/detect.mjs --json frontend/src/components frontend/src/pages`: `[]` (0 предупреждений).
+  - `npm run screenshots` (штатный конфиг, 4 воркера): 100 тестов — **97 пройдено, 0 падений, 3 пропуска** (мобильные тесты на `desktop-1440`; все 3 пройдены в `mobile-390`).
+  - `git diff --check`: чисто.
+- Браузеры, размеры, темы и пути к снимкам — Chromium `156.0.8078.4`; проверены обновлённые снимки `frontend/screenshots/mobile-390/{03-history,05-add,11-stats-drill}.png` и `frontend/screenshots/desktop-1440/05-add.png`.
+- Что осталось, риски или блокер — пункт А.3 и блок Б (Go Mentor Mode: категории, поиск `q`, темп месяца / подписки / CSV) отложены по решению Кирилла. Push/PR/деплой не выполнялись.
+- Следующий шаг и исполнитель — Кирилл решает, когда перейти к блоку Б (Go Mentor Mode) или сделать push/PR.
+
 #### 2026-12-24 · Gemini · Правки после приёмки Кирилла (статистика и профиль)
 - Статус — проверено
 - Цель и критерий готовности — убрать слово «пока» из подписей текущего месяца в статистике (`Stats.jsx`, `MonthlyTrend.jsx`), убрать дублирование выбора тем из `ProfileSheet.jsx` (оставив выбор тем только в `SettingsSheet.jsx`), устранить единственное предупреждение `impeccable/detect.mjs` (`layout-transition` в `ProgressBar`) и обновить E2E-тесты.

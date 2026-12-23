@@ -376,3 +376,101 @@ test('stage 9.3: charts and year heatmap work via mouse, touch and keyboard', as
   await weekButtons.last().press('Home')
   await expect(weekButtons.first()).toBeFocused()
 })
+
+test('block A.1: quiet pagination hides row count when complete and shows Показать ещё only when hasMore', async ({ page }) => {
+  await navBtn(page, 'История').click()
+  await expect(page.getByText(/Загружено трат/)).toHaveCount(0)
+  await expect(btn(page, 'Показать ещё')).toHaveCount(0)
+
+  await navBtn(page, 'Статистика').click()
+  await btn(page, 'Показать: крупные траты').first().click()
+  const drill = page.getByRole('dialog', { name: 'Крупные траты' })
+  await expect(drill.getByText('Спортзал')).toBeVisible()
+  await expect(drill.getByText(/Загружено трат/)).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await page.route(/\/api\/expenses\?/, route => route.fulfill({
+    json: {
+      items: [{ id: 100, title: 'Кофе', amount: 320, spent_at: '2026-11-16T09:12:00+03:00' }],
+      next_cursor: { id: 100, spent_at: '2026-11-16T09:12:00+03:00' },
+    },
+  }))
+  await page.reload()
+  await navBtn(page, 'История').click()
+  await expect(btn(page, 'Показать ещё')).toBeVisible()
+  await expect(page.getByText(/Загружено трат/)).toHaveCount(0)
+})
+
+test('block A.2: smart title chips fill description in one tap without focusing input and fit 320x568', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.getByRole('button', { name: 'Добавить расход', exact: true }).click()
+  const form = page.getByRole('dialog', { name: 'Новый расход' })
+  const save = btn(form, 'Добавить расход')
+  await expect(save).toBeInViewport({ ratio: 1 })
+
+  const chips = form.getByRole('group', { name: 'Частые названия' })
+  await expect(chips).toBeVisible()
+  const coffeeChip = btn(chips, 'Кофе')
+  await expect(coffeeChip).toBeVisible()
+
+  const posted = []
+  page.on('request', req => {
+    if (req.method() === 'POST' && new URL(req.url()).pathname === '/api/expenses') {
+      posted.push(req.postDataJSON())
+    }
+  })
+
+  for (const digit of ['3', '5', '0']) {
+    await btn(form, digit).click()
+  }
+  await coffeeChip.click()
+  await expect(coffeeChip).toHaveAttribute('aria-pressed', 'true')
+  const descInput = form.getByRole('textbox', { name: 'Описание', exact: true })
+  await expect(descInput).toHaveValue('Кофе')
+  await expect(descInput).not.toBeFocused()
+
+  await save.click()
+  await expect(form).toBeHidden()
+  expect(posted).toEqual([{ title: 'Кофе', amount: 350 }])
+})
+
+test('block A.4: delete toast offers Undo and restores the deleted expense with original timestamp', async ({ page }) => {
+  let rows = [{ id: 100, title: 'Кофе', amount: 320, spent_at: '2026-11-16T09:12:00+03:00' }]
+  let restoredPayload = null
+  await page.route(/\/api\/expenses(\?.*)?$/, route => {
+    if (route.request().method() === 'POST') {
+      restoredPayload = route.request().postDataJSON()
+      const created = { id: 201, user_id: 1, ...restoredPayload }
+      rows = [created]
+      return route.fulfill({ status: 201, json: created })
+    }
+    return route.fulfill({ json: { items: rows, next_cursor: null } })
+  })
+  await page.route('**/api/expenses/100', route => {
+    if (route.request().method() === 'DELETE') {
+      rows = []
+      return route.fulfill({ status: 204 })
+    }
+    return route.fallback()
+  })
+
+  await page.reload()
+  await page.getByRole('button', { name: /^Кофе/ }).first().click()
+  const form = page.getByRole('dialog', { name: 'Изменить расход' })
+  await form.getByLabel('Удалить расход').click()
+  await form.getByLabel('Подтвердить удаление').click()
+  await expect(form).toBeHidden()
+  await expect(page.getByText('Трата удалена')).toBeVisible()
+  const undo = btn(page, 'Отменить')
+  await expect(undo).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Кофе/ })).toHaveCount(0)
+
+  await undo.click()
+  await expect(page.getByText('Трата восстановлена')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Кофе/ }).first()).toBeVisible()
+  expect(restoredPayload).toEqual({
+    title: 'Кофе',
+    amount: 320,
+    spent_at: '2026-11-16T09:12:00+03:00',
+  })
+})

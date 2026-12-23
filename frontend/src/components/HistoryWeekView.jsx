@@ -398,14 +398,11 @@ function RemoteSelectedDayRows({ day, dayFrom, dayTo, summaryRevision, onEdit, o
       />
       {remote.hasMore && (
         <TransactionPagination
-          count={remote.items.length}
           ready={remote.loaded}
           hasMore={remote.hasMore}
           loadingMore={remote.loadingMore}
           error={remote.error}
           onLoadMore={remote.loadMore}
-          note="Остальные операции дня можно загрузить ниже."
-          completeNote="Все операции дня загружены."
         />
       )}
     </>

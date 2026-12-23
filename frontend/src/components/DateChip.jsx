@@ -15,13 +15,19 @@ export default function DateChip({
   onReset,
   resetLabel = 'Сбросить',
   extraChips = null,
+  compact = false,
 }) {
   const trigger = useRef(null)
   const [open, setOpen] = useState(false)
   const label = dayLabel(value)[0].toUpperCase() + dayLabel(value).slice(1)
 
   return (
-    <div className="mt-3 flex flex-shrink-0 flex-wrap items-center gap-2 max-[380px]:gap-1 max-[380px]:[&>button]:px-2 max-[380px]:[&>button]:text-[12px] max-[380px]:[&>button]:gap-1">
+    <div
+      className={cn(
+        compact ? 'mt-2 [&>button]:h-9 [&>button]:rounded-[14px]' : 'mt-3',
+        'flex flex-shrink-0 flex-wrap items-center gap-2 max-[380px]:gap-1 max-[380px]:[&>button]:px-2 max-[380px]:[&>button]:text-[12px] max-[380px]:[&>button]:gap-1',
+      )}
+    >
       <button
         type="button"
         ref={trigger}

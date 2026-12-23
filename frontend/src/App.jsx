@@ -113,10 +113,35 @@ export default function App() {
     setEditingExpense(null)
   }
 
+  const handleRestoreDeleted = async (snapshot) => {
+    try {
+      await add({
+        amount: snapshot.amount,
+        description: snapshot.description ?? '',
+        spentAt: snapshot.spent_at ?? snapshot.ts?.toISOString(),
+      })
+      showToast('Трата восстановлена')
+    } catch (e) {
+      showToast({ text: e.message, tone: 'error' })
+    }
+  }
+
   const handleDelete = async (id) => {
-    await remove(id)
-    showToast('Трата удалена')
+    const target = transactions.find(t => t.id === id)
+      ?? (lastEdited.current?.id === id ? lastEdited.current : null)
+    try {
+      await remove(id)
+    } catch (e) {
+      showToast({ text: e.message, tone: 'error' })
+      return false
+    }
     setEditingExpense(cur => (cur && cur.id === id ? null : cur))
+    showToast(target ? {
+      text: 'Трата удалена',
+      duration: 5000,
+      actionLabel: 'Отменить',
+      onAction: () => handleRestoreDeleted(target),
+    } : 'Трата удалена')
     return true
   }
 
@@ -194,6 +219,7 @@ export default function App() {
           initialAmount={addPrefill?.amount}
           initialDesc={addPrefill?.description}
           repeatSuggestion={repeatSuggestion}
+          transactions={transactions}
           desktop={isDesktop}
         />
       </ResponsiveSheet>

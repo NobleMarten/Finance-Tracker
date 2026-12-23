@@ -1,15 +1,17 @@
 import { haptic } from '../lib/haptics'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { todayInput, yesterdayInput } from '../utils/date'
 import DateChip from './DateChip'
 import { parseAmount } from '../utils/expenseAmount'
+import { pickTitleSuggestions } from '../utils/titleSuggestions'
 import ExpenseForm from './ExpenseForm'
 import { cn } from '@/lib/utils'
 
 /** Body of the «Новый расход» sheet / dialog. */
 export default function AddExpense({
-  onAdd, onClose, initialDate, initialAmount, initialDesc, repeatSuggestion = null, desktop = false,
+  onAdd, onClose, initialDate, initialAmount, initialDesc,
+  repeatSuggestion = null, transactions = [], desktop = false,
 }) {
   // initialAmount / initialDesc prefill the form for «Повторить» on the home screen.
   const [amt, setAmt] = useState(() => (initialAmount > 0 ? String(initialAmount) : ''))
@@ -24,6 +26,12 @@ export default function AddExpense({
 
   const amount = parseAmount(amt)
   const ready = amount !== null
+
+  const titleChips = useMemo(
+    () => pickTitleSuggestions(transactions, desc, 4),
+    [transactions, desc],
+  )
+  const descKey = desc.trim().toLowerCase()
 
   const submit = async () => {
     if (!ready || busy) return
@@ -62,8 +70,45 @@ export default function AddExpense({
       onSubmit={submit}
       onClose={onClose}
       submitLabel="Добавить расход"
-      dateChip={
+      suggestions={compact => titleChips.length > 0 && (
+        <div
+          role="group"
+          aria-label="Частые названия"
+          className={cn(
+            'flex items-center gap-1.5 overflow-x-auto no-scrollbar',
+            compact ? 'mt-2' : 'mt-2.5',
+          )}
+        >
+          {titleChips.map(title => {
+            const active = title.toLowerCase() === descKey
+            return (
+              <button
+                key={title}
+                type="button"
+                aria-pressed={active}
+                style={{ touchAction: 'manipulation' }}
+                onClick={() => {
+                  if (busy) return
+                  haptic()
+                  setDesc(active ? '' : title)
+                }}
+                className={cn(
+                  'shrink-0 rounded-full font-semibold tracking-[-0.01em] transition-colors active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]',
+                  compact ? 'h-[30px] px-2.5 text-[12.5px]' : 'h-[34px] px-3 text-[13px]',
+                  active
+                    ? 'border border-[var(--qg-accent)]/45 bg-[var(--qg-dateBg)] text-[var(--qg-dateText)]'
+                    : 'border border-white/[0.07] bg-white/[0.043] text-[var(--qg-secondary)] hover:bg-white/[0.08] hover:text-[var(--qg-primary)]',
+                )}
+              >
+                {title}
+              </button>
+            )
+          })}
+        </div>
+      )}
+      dateChip={compact => (
         <DateChip
+          compact={compact}
           value={date}
           onChange={setDate}
           changed={backdated}
@@ -97,7 +142,7 @@ export default function AddExpense({
             </>
           }
         />
-      }
+      )}
     />
   )
 }

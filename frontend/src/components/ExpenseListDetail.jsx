@@ -181,14 +181,11 @@ export default function ExpenseListDetail({
           </div>
 
           <TransactionPagination
-            count={rows.length}
             ready={page.loaded}
             hasMore={page.hasMore}
             loadingMore={page.loadingMore}
             error={page.error}
             onLoadMore={page.loadMore}
-            note="Остальные операции можно загрузить следующей страницей."
-            completeNote="Все операции этого списка загружены."
           />
         </div>
 

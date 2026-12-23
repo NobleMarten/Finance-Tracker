@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
  * accessible labels required for mobile iOS PWA ergonomics and E2E tests.
  */
 export default function ExpenseForm({
-  title, headerExtra, amt, onAmount, desc, onDesc, dateChip,
+  title, headerExtra, amt, onAmount, desc, onDesc, suggestions = null, dateChip,
   ready, busy, onSubmit, onClose, submitLabel, desktop = false, hideCaret = false,
 }) {
   const descriptionRef = useRef(null)
@@ -165,7 +165,8 @@ export default function ExpenseForm({
             The same save button remains reachable directly below the input. */}
         <div className={cn('relative', typing && (compact ? 'pb-[54px]' : 'pb-[70px]'))}>
           <div className={cn('flow-root', typing && 'invisible')} inert={typing ? '' : undefined}>
-            {dateChip}
+            {typeof suggestions === 'function' ? suggestions(compact) : suggestions}
+            {typeof dateChip === 'function' ? dateChip(compact) : dateChip}
             <Numpad compact={compact} className={compact ? 'mt-2' : 'mt-4'} onPress={press} />
           </div>
           <button
