@@ -6,7 +6,7 @@ import ExpenseForm from './ExpenseForm'
 import { Trash2 } from 'lucide-react'
 
 /** Body of the «Изменить расход» sheet / dialog. */
-export default function EditExpense({ expense, onUpdate, onDelete, desktop = false }) {
+export default function EditExpense({ expense, onUpdate, onDelete, onClose, desktop = false }) {
   const originalDate = toDateInput(expense.ts)
   const [amt, setAmt] = useState(String(expense.amount))
   const [desc, setDesc] = useState(expense.description || '')
@@ -85,8 +85,10 @@ export default function EditExpense({ expense, onUpdate, onDelete, desktop = fal
           onClick={remove}
           disabled={busy}
           aria-label={confirmDelete ? 'Подтвердить удаление' : 'Удалить расход'}
-          className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors ${
-            confirmDelete ? 'bg-destructive text-white' : 'bg-destructive/10 text-destructive hover:bg-destructive/15'
+          className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors ${
+            confirmDelete
+              ? 'bg-[#e5485d] text-white'
+              : 'border border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger)] hover:brightness-110'
           }`}
         >
           <Trash2 className="h-3.5 w-3.5" strokeWidth={2.2} />
@@ -100,6 +102,7 @@ export default function EditExpense({ expense, onUpdate, onDelete, desktop = fal
       ready={ready}
       busy={busy}
       onSubmit={submit}
+      onClose={onClose}
       submitLabel="Сохранить"
       dateChip={
         <DateChip

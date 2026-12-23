@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
 import { useReport } from '../hooks/useReports'
-import { isValidRate } from '../utils/currency'
+import { formatDisplayText, isValidRate } from '../utils/currency'
 
 const DisplayContext = createContext({
   currency: 'RUB',
@@ -12,6 +12,7 @@ const DisplayContext = createContext({
   retryRate: () => {},
   hidden: false,
   toggleHidden: () => {},
+  formatPlain: rub => formatDisplayText(rub),
 })
 
 /**
@@ -42,6 +43,12 @@ export function DisplayProvider({ reports, children }) {
     setHidden(prev => !prev)
   }, [])
 
+  // Plain-text amount in the active currency (for inline captions and labels).
+  const formatPlain = useCallback(
+    rub => formatDisplayText(rub, { currency, rate, hidden }),
+    [currency, rate, hidden],
+  )
+
   const value = useMemo(() => ({
     currency,
     requestedCurrency,
@@ -52,7 +59,8 @@ export function DisplayProvider({ reports, children }) {
     retryRate: rateReport.retry,
     hidden,
     toggleHidden,
-  }), [currency, requestedCurrency, setCurrency, rate, rateAvailable, rateReport.error, rateReport.retry, hidden, toggleHidden])
+    formatPlain,
+  }), [currency, requestedCurrency, setCurrency, rate, rateAvailable, rateReport.error, rateReport.retry, hidden, toggleHidden, formatPlain])
 
   return <DisplayContext.Provider value={value}>{children}</DisplayContext.Provider>
 }

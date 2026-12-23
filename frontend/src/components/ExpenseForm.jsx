@@ -1,13 +1,18 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { AlignLeft, X } from 'lucide-react'
 import { fmtShort } from '../utils/format'
 import { MAX_AMOUNT, parseAmount } from '../utils/expenseAmount'
 import Numpad from './Numpad'
-import { Button } from './ui/button'
 import { cn } from '@/lib/utils'
 
+/**
+ * QuietGlass expense form (matches `addExpense` in QuietGlass/index.elyx).
+ * Preserves `useKeyboardOverlay`, `hideCaret`, `data-expense-amount`, and
+ * accessible labels required for mobile iOS PWA ergonomics and E2E tests.
+ */
 export default function ExpenseForm({
   title, headerExtra, amt, onAmount, desc, onDesc, dateChip,
-  ready, busy, onSubmit, submitLabel, desktop = false, hideCaret = false,
+  ready, busy, onSubmit, onClose, submitLabel, desktop = false, hideCaret = false,
 }) {
   const descriptionRef = useRef(null)
   const [typing, setTyping] = useState(false)
@@ -22,7 +27,7 @@ export default function ExpenseForm({
   // Keep the native selection while typing. Never strip a decimal
   // separator from invalid input, which would turn 12,5 into 125.
   const text = editing || !amount ? amt : fmtShort(amount)
-  const size = text.length > 11 ? 28 : text.length > 8 ? 34 : 44
+  const size = text.length > 11 ? 30 : text.length > 8 ? 38 : 50
 
   useKeyboardOverlay(descriptionRef, desktop)
 
@@ -36,15 +41,34 @@ export default function ExpenseForm({
 
   return (
     <div className="min-h-0 overflow-y-auto overscroll-contain">
-      <div className={cn('flex flex-col px-5 pb-5', desktop ? 'pt-6' : 'pt-3')}>
-        <div className={cn('flex min-h-8 flex-wrap items-center justify-between gap-2', desktop && 'pr-10')}>
-          <h2 className="text-[18px] font-bold tracking-tight">{title}</h2>
-          {headerExtra}
+      <div className={cn('flex flex-col px-5 pb-5', desktop ? 'pt-6' : 'pt-2.5')}>
+        {/* Header */}
+        <div className={cn('flex min-h-[38px] items-center justify-between gap-2', desktop && 'pr-10')}>
+          <h2 className="text-[20px] font-bold tracking-[-0.02em] text-[var(--qg-primary)]">{title}</h2>
+          <div className="flex items-center gap-2">
+            {headerExtra}
+            {!desktop && onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Закрыть"
+                className="-mr-1.5 flex h-[44px] w-[44px] items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
+              >
+                <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-white/[0.055] text-[var(--qg-secondary)] transition-colors active:scale-90">
+                  <X className="h-[18px] w-[18px]" strokeWidth={2.1} />
+                </span>
+              </button>
+            )}
+          </div>
         </div>
 
-        <label className="mt-4 block text-center">
-          <span className="block text-[12px] font-semibold text-muted-foreground">Сумма в рублях</span>
-          <span className="mt-1 flex items-center justify-center gap-1.5 font-semibold leading-tight tracking-[-0.03em] tabular-nums" style={{ fontSize: size }}>
+        {/* Centered Amount */}
+        <label className="mt-2 block text-center">
+          <span className="sr-only">Сумма в рублях</span>
+          <span
+            className="flex items-baseline justify-center gap-1.5 font-bold leading-[1.12] tracking-[-0.05em] tabular-nums text-[var(--qg-primary)]"
+            style={{ fontSize: size }}
+          >
             <input
               data-expense-amount=""
               type="text"
@@ -64,15 +88,34 @@ export default function ExpenseForm({
                   if (ready && !busy) onSubmit()
                 }
               }}
-              className="min-w-0 rounded-md bg-transparent text-center placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-              style={{ caretColor: hideCaret || !desktop ? 'transparent' : undefined, width: (Math.max(1, text.length) + 0.25) + 'ch' }}
+              className="min-w-0 rounded-md bg-transparent text-center text-[var(--qg-primary)] placeholder:text-white/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
+              style={{
+                caretColor: hideCaret || !desktop ? 'transparent' : undefined,
+                width: (Math.max(1, text.length) + 0.3) + 'ch',
+              }}
             />
-            <span aria-hidden="true" className="text-muted-foreground">₽</span>
+            <span
+              aria-hidden="true"
+              className="font-bold"
+              style={{ fontSize: Math.round(size * 0.78), color: 'var(--qg-currency)' }}
+            >
+              ₽
+            </span>
           </span>
         </label>
-        {error && <p id={errorId} role="alert" className="mt-1 text-center text-sm font-medium text-red-800">{error}</p>}
+        {error && (
+          <p id={errorId} role="alert" className="mt-1.5 text-center text-[13px] font-medium text-[var(--danger)]">
+            {error}
+          </p>
+        )}
 
-        <div className="relative mt-4">
+        {/* Description input (`purpose`) */}
+        <div className="relative mt-4 flex h-[52px] items-center rounded-[16px] border border-white/[0.08] bg-white/[0.043] transition-colors focus-within:border-[var(--qg-accent)]/60">
+          <AlignLeft
+            className="pointer-events-none ml-3.5 h-[20px] w-[20px] shrink-0 text-[var(--qg-secondary)]"
+            strokeWidth={1.9}
+            aria-hidden="true"
+          />
           <input
             ref={descriptionRef}
             style={{ caretColor: hideCaret ? 'transparent' : undefined }}
@@ -86,33 +129,52 @@ export default function ExpenseForm({
             enterKeyHint="done"
             placeholder="На что? (необязательно)"
             aria-label="Описание"
-            className={cn('h-12 w-full rounded-xl bg-card px-4 text-base font-medium shadow-soft outline-none ring-1 ring-black/[0.03] placeholder:font-normal placeholder:text-muted-foreground focus:ring-2 focus:ring-primary', typing && 'pr-20')}
+            className={cn(
+              'h-full min-w-0 flex-1 bg-transparent pl-3 text-[16px] font-medium tracking-[-0.01em] text-[var(--qg-primary)] outline-none placeholder:font-normal placeholder:text-[var(--qg-quiet)]/75',
+              typing ? 'pr-20' : desc ? 'pr-11' : 'pr-4',
+            )}
           />
-          {typing && (
-            <button type="button" className="absolute inset-y-0 right-0 px-3 text-sm font-semibold text-primary"
-              onPointerDown={e => e.preventDefault()} onClick={() => descriptionRef.current?.blur()}>
+          {typing ? (
+            <button
+              type="button"
+              className="absolute inset-y-0 right-0 px-3.5 text-[14px] font-semibold text-[var(--qg-accent)]"
+              onPointerDown={e => e.preventDefault()}
+              onClick={() => descriptionRef.current?.blur()}
+            >
               Готово
             </button>
-          )}
+          ) : desc ? (
+            <button
+              type="button"
+              onClick={() => onDesc('')}
+              aria-label="Очистить описание"
+              className="absolute right-1.5 flex h-9 w-9 items-center justify-center rounded-full text-[var(--qg-quiet)] transition-colors hover:bg-white/[0.08] hover:text-[var(--qg-primary)]"
+            >
+              <X className="h-4 w-4" strokeWidth={2.2} />
+            </button>
+          ) : null}
         </div>
 
+        {/* Date & Quick Chips */}
         {dateChip}
 
+        {/* Keypad */}
         <div className={cn('mt-4', typing && 'invisible')} inert={typing ? '' : undefined}>
           <Numpad onPress={press} />
         </div>
 
-        <Button
+        {/* Primary Action */}
+        <button
           type="button"
-          size="lg"
           onClick={onSubmit}
           disabled={!ready || busy}
-          className="mt-4 h-[52px] w-full rounded-2xl text-[15px]"
+          className="qg-action-btn mt-4 flex h-[54px] w-full items-center justify-center text-[17px] font-semibold tracking-[-0.01em] transition-[filter,transform,opacity] duration-150 hover:enabled:brightness-110 active:enabled:scale-[0.985] disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
         >
           {busy ? <span className="animate-spin-btn" /> : submitLabel}
-        </Button>
+        </button>
+
         {desktop && (
-          <p className="mt-3 text-center text-[11px] text-muted-foreground">
+          <p className="mt-3 text-center text-[11px] text-[var(--qg-quiet)]">
             Цифры можно вводить с клавиатуры · Enter — сохранить · Backspace — стереть
           </p>
         )}
