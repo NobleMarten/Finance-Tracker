@@ -241,3 +241,37 @@ test('day rollover reloads the summary on resume', async ({ page }) => {
   await page.evaluate(() => window.dispatchEvent(new Event('pageshow')))
   await expect(total(page)).toHaveText(/^17\s?₽$/)
 })
+
+test('keyboard overlays the expense sheet during viewport pan and resize', async ({ page, isMobile }) => {
+  test.skip(!isMobile)
+  await page.goto('/')
+  await nav(page, 'Добавить расход').tap()
+  const form = page.getByRole('dialog', { name: 'Новый расход' })
+  const description = form.getByLabel('Описание')
+  await description.waitFor()
+  await form.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)))
+  const positions = () => form.evaluate(el => [el, ...el.querySelectorAll('input')].map(node =>
+    Math.round(node.getBoundingClientRect().top - visualViewport.offsetTop)))
+  const before = await positions()
+  await description.tap()
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'offsetTop', { configurable: true, value: 80 })
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value: innerHeight - 315 })
+    visualViewport.dispatchEvent(new Event('resize'))
+    visualViewport.dispatchEvent(new Event('scroll'))
+  })
+  expect(await positions()).toEqual(before)
+  await page.setViewportSize({ width: 390, height: 529 })
+  await page.evaluate(() => {
+    delete visualViewport.offsetTop
+    delete visualViewport.height
+    visualViewport.dispatchEvent(new Event('resize'))
+  })
+  await expect.poll(positions).toEqual(before)
+  await expect(description).toBeFocused()
+  await description.press('Enter')
+  expect(await positions()).toEqual(before)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(positions).toEqual(before)
+  await expect(form.getByRole('button', { name: '3', exact: true })).toBeVisible()
+})

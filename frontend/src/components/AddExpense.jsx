@@ -37,6 +37,7 @@ export default function AddExpense({ onAdd, initialDate, initialAmount, initialD
   return (
     <ExpenseForm
       desktop={desktop}
+      hideCaret
       title="Новый расход"
       amt={amt}
       onAmount={setAmt}

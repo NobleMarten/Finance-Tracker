@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 
 export default function ExpenseForm({
   title, headerExtra, amt, onAmount, desc, onDesc, dateChip,
-  ready, busy, onSubmit, submitLabel, desktop = false,
+  ready, busy, onSubmit, submitLabel, desktop = false, hideCaret = false,
 }) {
   const descriptionRef = useRef(null)
   const [typing, setTyping] = useState(false)
@@ -19,34 +19,12 @@ export default function ExpenseForm({
       ? 'Максимум ' + fmtShort(MAX_AMOUNT) + ' ₽'
       : 'Введите целое число рублей больше нуля'
     : ''
-  // Keep the native caret and selection while typing. Never strip a decimal
+  // Keep the native selection while typing. Never strip a decimal
   // separator from invalid input, which would turn 12,5 into 125.
   const text = editing || !amount ? amt : fmtShort(amount)
   const size = text.length > 11 ? 28 : text.length > 8 ? 34 : 44
 
-  // Some mobile keyboards dismiss without blurring the input. Observe only
-  // the return to full height, leaving viewport panning and zoom to Safari.
-  useEffect(() => {
-    if (!typing || desktop) return
-    const viewport = window.visualViewport
-    let covered = false
-    const check = () => {
-      if (!viewport || viewport.scale !== 1) return
-      const gap = window.innerHeight - viewport.height
-      if (gap > 120) covered = true
-      if (covered && gap < 50) descriptionRef.current?.blur()
-    }
-    const hide = () => {
-      if (document.hidden) descriptionRef.current?.blur()
-    }
-    check()
-    viewport?.addEventListener('resize', check)
-    document.addEventListener('visibilitychange', hide)
-    return () => {
-      viewport?.removeEventListener('resize', check)
-      document.removeEventListener('visibilitychange', hide)
-    }
-  }, [typing, desktop])
+  useKeyboardOverlay(descriptionRef, desktop)
 
   const press = (key) => {
     if (busy) return
@@ -87,7 +65,7 @@ export default function ExpenseForm({
                 }
               }}
               className="min-w-0 rounded-md bg-transparent text-center placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-              style={{ caretColor: desktop ? undefined : 'transparent', width: (Math.max(1, text.length) + 0.25) + 'ch' }}
+              style={{ caretColor: hideCaret || !desktop ? 'transparent' : undefined, width: (Math.max(1, text.length) + 0.25) + 'ch' }}
             />
             <span aria-hidden="true" className="text-muted-foreground">₽</span>
           </span>
@@ -97,6 +75,7 @@ export default function ExpenseForm({
         <div className="relative mt-4">
           <input
             ref={descriptionRef}
+            style={{ caretColor: hideCaret ? 'transparent' : undefined }}
             value={desc}
             onChange={e => onDesc(e.target.value)}
             onFocus={() => setTyping(!desktop)}
@@ -140,4 +119,76 @@ export default function ExpenseForm({
       </div>
     </div>
   )
+}
+
+// Keep the sheet anchored to its original screen position while the browser
+// pans the visual viewport or shrinks the layout viewport for the keyboard.
+// Leave transform to Vaul so dragging and dismissal still work.
+function useKeyboardOverlay(descriptionRef, desktop) {
+  useEffect(() => {
+    const input = descriptionRef.current
+    const sheet = input?.closest('[data-vaul-drawer]')
+    const viewport = window.visualViewport
+    if (desktop || !sheet || !viewport) return
+
+    let anchor
+    let releaseTimer
+    const release = () => {
+      clearTimeout(releaseTimer)
+      if (!anchor) return
+      anchor = null
+      for (const property of ['top', 'bottom', 'max-height']) sheet.style.removeProperty(property)
+    }
+    const focus = () => {
+      clearTimeout(releaseTimer)
+      if (anchor || viewport.scale !== 1) return
+      const top = sheet.offsetTop - viewport.offsetTop
+      anchor = {
+        top, height: viewport.height, width: window.innerWidth,
+        fieldBottom: input.getBoundingClientRect().bottom - viewport.offsetTop,
+        covered: false,
+      }
+      sheet.style.maxHeight = sheet.offsetHeight + 'px'
+      sheet.style.bottom = 'auto'
+      sheet.style.top = top + viewport.offsetTop + 'px'
+    }
+    const update = () => {
+      if (!anchor) return
+      if (viewport.scale !== 1 || window.innerWidth !== anchor.width) return release()
+      const lost = anchor.height - viewport.height
+      if (lost > 120) anchor.covered = true
+      if (anchor.covered && lost < 50 && viewport.offsetTop < 1) {
+        release()
+        input.blur()
+        return
+      }
+      // On very short screens only lift enough to expose the active field.
+      const overlap = Math.max(0, anchor.fieldBottom + 8 - viewport.height)
+      sheet.style.top = anchor.top + viewport.offsetTop - overlap + 'px'
+    }
+    const blur = () => {
+      // Blur can precede the viewport's return animation.
+      if (anchor?.covered) releaseTimer = setTimeout(release, 600)
+      else release()
+    }
+    const hide = () => {
+      if (document.hidden) {
+        input.blur()
+        release()
+      }
+    }
+    input.addEventListener('focus', focus)
+    input.addEventListener('blur', blur)
+    viewport.addEventListener('resize', update)
+    viewport.addEventListener('scroll', update)
+    document.addEventListener('visibilitychange', hide)
+    return () => {
+      release()
+      input.removeEventListener('focus', focus)
+      input.removeEventListener('blur', blur)
+      viewport.removeEventListener('resize', update)
+      viewport.removeEventListener('scroll', update)
+      document.removeEventListener('visibilitychange', hide)
+    }
+  }, [descriptionRef, desktop])
 }

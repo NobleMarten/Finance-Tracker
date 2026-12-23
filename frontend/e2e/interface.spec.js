@@ -118,3 +118,15 @@ test('Escape closes only the calendar and restores the date trigger', async ({ p
   await page.keyboard.type('320')
   await expect(amountField(form)).toHaveValue('320')
 })
+
+test('new expense hides both carets while typing', async ({ page }) => {
+  await page.getByRole('button', { name: /^(Добавить расход|Добавить)$/ }).first().click()
+  const form = page.getByRole('dialog', { name: 'Новый расход' })
+  for (const [field, text] of [[amountField(form), '320'], [form.getByLabel('Описание'), 'Кофе']]) {
+    await field.click()
+    await page.keyboard.insertText(text)
+    await expect(field).toBeFocused()
+    await expect(field).toHaveValue(text)
+    await expect(field).toHaveCSS('caret-color', 'rgba(0, 0, 0, 0)')
+  }
+})
