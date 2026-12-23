@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { api } from '../api/api'
 import { todayInput } from '../utils/date'
 
@@ -40,6 +40,16 @@ export function useReports(user, revision) {
 
 function readReport(method, result) {
   if (method === 'getRate') return result
+  if (method === 'getSummary') {
+    if (!Number.isFinite(result?.sum)) throw new Error('Сервер вернул некорректный итог периода')
+    return result
+  }
+  if (method === 'getDailyTotals') {
+    if (!Array.isArray(result) || result.some(row => typeof row?.date !== 'string' || !Number.isFinite(row.amount))) {
+      throw new Error('Сервер вернул некорректные итоги недели')
+    }
+    return result
+  }
   const daily = result?.daily ?? []
   if (!Number.isFinite(result?.currentmonth) || !Array.isArray(daily) ||
       daily.some(row => typeof row?.date !== 'string' || !Number.isFinite(row.amount))) {
@@ -74,7 +84,7 @@ function createStore() {
       if (previous?.revision === revision && (!retry || previous.pending)) return previous.pending
       previous?.controller?.abort()
       const controller = new AbortController()
-      const data = previous?.data
+      const data = method === 'getRate' && previous?.error ? undefined : previous?.data
       const pending = api[method](first, second, { signal: controller.signal }).then(result => {
         if (controller.signal.aborted) return
         publish(key, { revision, data: readReport(method, result) })
@@ -93,9 +103,14 @@ export function useReport({ store, revision }, method, first, second) {
   useEffect(() => {
     if (first != null) store.load(key, method, first, second, revision)
   }, [store, key, method, first, second, revision])
+  // The display context exposes retryRate. Keep it stable on unrelated renders.
+  const retry = useCallback(
+    () => store.load(key, method, first, second, revision, true),
+    [store, key, method, first, second, revision],
+  )
   return {
     data: entry?.data,
     error: entry?.revision === revision ? entry.error : null,
-    retry: () => store.load(key, method, first, second, revision, true),
+    retry,
   }
 }

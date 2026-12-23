@@ -4,7 +4,7 @@
 const ACCENT = 'var(--accent-rgb)'
 
 // Opacity per level: index 0 is the "no spend" slot (handled separately).
-const LEVEL_ALPHA = [0, 0.22, 0.42, 0.62, 0.9]
+const LEVEL_ALPHA = [0, 0.35, 0.53, 0.73, 0.96]
 
 /** 0 = no spend, 1..4 = increasing intensity (quartiles of the day's share of max). */
 export function heatLevel(amount, max) {

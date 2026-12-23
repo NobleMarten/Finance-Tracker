@@ -16,12 +16,10 @@ export default defineConfig({
       // SVG presentation attributes in Elyx do not resolve CSS custom properties.
       if (id !== local('../../src/components/Stats.jsx')) return
       return source
-        .replaceAll('stopColor="var(--chart-top)"', 'stopColor="#3f63d0"')
-        .replaceAll('stopColor="var(--chart-bottom)"', 'stopColor="#8fb0f0"')
-        .replaceAll('stroke="var(--text-secondary)"', 'stroke="currentColor"')
-        .replaceAll('stroke="var(--text-tertiary)"', 'stroke="#9ca2b1"')
-        .replaceAll('fill="var(--text-tertiary)"', 'fill="#5c657c"')
-        .replaceAll("'var(--bg-elevated)' : isActive", "'#f1f3f7' : isActive")
+        .replaceAll('stopColor="var(--qg-barLight)"', 'stopColor="#cbffff"')
+        .replaceAll('stopColor="var(--qg-barMid)"', 'stopColor="#6badfc"')
+        .replaceAll('stopColor="var(--qg-barEnd)"', 'stopColor="#3268e2"')
+        .replaceAll('fill={isActive ? \'var(--qg-accent)\' : \'var(--qg-quiet)\'}', 'fill={isActive ? \'#8dcaff\' : \'#a1b4ce\'}')
     },
   }],
   resolve: {

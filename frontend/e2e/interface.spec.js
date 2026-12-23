@@ -15,7 +15,7 @@ test('rejects fractional amounts and posts whole roubles from the keypad', async
   await page.getByRole('button', { name: /^(Добавить расход|Добавить)$/ }).first().click()
   const dialog = page.getByRole('dialog', { name: 'Новый расход' })
   const amount = amountField(dialog)
-  const submit = dialog.getByRole('button', { name: 'Добавить', exact: true })
+  const submit = dialog.getByRole('button', { name: 'Добавить расход', exact: true })
   const posted = []
   page.on('request', request => {
     if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/expenses') {
@@ -55,12 +55,12 @@ test('history edit is keyboard accessible and restores focus on cancel', async (
 })
 
 test('arrow keys select periods and themes, including after reload', async ({ page }) => {
-  const month = page.getByRole('tab', { name: 'Месяц' })
+  const month = page.getByRole('button', { name: 'Период: Месяц. Изменить' })
   await month.press('ArrowRight')
-  await expect(page.getByRole('tab', { name: 'Неделя', selected: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Период: Неделя. Изменить' })).toBeFocused()
   await page.keyboard.press('End')
-  await expect(page.getByRole('tab', { name: 'Сегодня', selected: true })).toBeFocused()
-  await page.getByRole('button', { name: 'Профиль' }).first().click()
+  await expect(page.getByRole('button', { name: 'Период: Сегодня. Изменить' })).toBeFocused()
+  await page.getByRole('button', { name: 'Настройки' }).first().click()
   await page.getByRole('radio', { name: 'Океан' }).press('ArrowRight')
   await expect(page.getByRole('radio', { name: 'Закат' })).toBeChecked()
   const top = () => page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--mesh-top').trim())
@@ -77,7 +77,7 @@ test('keyboard opens spending days from both charts and expenses from details', 
   await bars.getByRole('button', { name: /^2 ноября/ }).press('ArrowRight')
   await expect(bars.getByRole('button', { name: /^7 ноября/ })).toBeFocused()
   await page.keyboard.press('Enter')
-  const day = page.getByRole('dialog', { name: '7 ноября 2026' })
+  const day = page.getByRole('dialog', { name: 'Суббота, 7 ноября', exact: true })
   const expense = day.getByRole('button', { name: /^Спортзал/ })
   const editor = page.getByRole('dialog', { name: 'Изменить расход' })
   await expense.press('Space')
@@ -98,7 +98,7 @@ test('submit button stays reachable on a short screen', async ({ page }) => {
   await page.getByRole('button', { name: 'Добавить расход', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Новый расход' })
   await amountField(dialog).fill('120')
-  const submit = dialog.getByRole('button', { name: 'Добавить', exact: true })
+  const submit = dialog.getByRole('button', { name: 'Добавить расход', exact: true })
   await submit.scrollIntoViewIfNeeded()
   await expect(submit).toBeInViewport({ ratio: 0.99 })
   await submit.click()
@@ -117,4 +117,64 @@ test('Escape closes only the calendar and restores the date trigger', async ({ p
   await amountField(form).focus()
   await page.keyboard.type('320')
   await expect(amountField(form)).toHaveValue('320')
+})
+
+test('new expense hides both carets while typing', async ({ page }) => {
+  await page.getByRole('button', { name: /^(Добавить расход|Добавить)$/ }).first().click()
+  const form = page.getByRole('dialog', { name: 'Новый расход' })
+  for (const [field, text] of [[amountField(form), '320'], [form.getByRole('textbox', { name: 'Описание', exact: true }), 'Кофе']]) {
+    await field.click()
+    await page.keyboard.insertText(text)
+    await expect(field).toBeFocused()
+    await expect(field).toHaveValue(text)
+    await expect(field).toHaveCSS('caret-color', 'rgba(0, 0, 0, 0)')
+  }
+})
+
+test('keeps the home header below the iPhone status bar fade', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Safe area override requires CDP')
+  await page.setViewportSize({ width: 402, height: 874 })
+  const cdp = await page.context().newCDPSession(page)
+  const profile = page.getByRole('button', { name: 'Профиль', exact: true })
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 62 } })
+  await expect.poll(async () => (await profile.boundingBox()).y, { timeout: 2000 }).toBeGreaterThanOrEqual(86)
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0 } })
+  await expect.poll(async () => (await profile.boundingBox()).y).toBe(39)
+})
+
+test('counts only the primary total and keeps its final value accessible', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.reload()
+  for (const screen of ['Главная', 'История', 'Статистика']) {
+    if (screen !== 'Главная') await navigate(page, screen)
+    const total = page.locator('.qg-total')
+    await expect(total.locator('[data-count]')).toBeVisible()
+    const exact = await total.textContent()
+    expect(exact).toMatch(/\d.*₽/)
+    await expect(total.locator('[data-count]')).toHaveCount(0)
+    await expect(total).toHaveText(exact)
+    if (page.viewportSize().width < 1024) {
+      const touch = { identifier: 1, clientX: 120, clientY: 100 }
+      await total.dispatchEvent('touchstart', { touches: [touch] })
+      await total.dispatchEvent('touchmove', { touches: [{ ...touch, clientY: 270 }] })
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      await total.dispatchEvent('touchend', { touches: [] })
+      await expect(total.locator('[data-count]')).toBeVisible()
+      await expect(total.locator('[data-count]')).toHaveCount(0)
+      await expect(total).toHaveText(exact)
+    }
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await navigate(page, 'Главная')
+  await expect(page.getByRole('tabpanel')).toContainText(/12\s?530/)
+  await expect(page.locator('[data-count]')).toHaveCount(0)
+})
+
+test('touch viewport allows panning without pinch or double tap zoom', async ({ page }) => {
+  if (!await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) {
+    await expect(page.locator('html')).toHaveCSS('touch-action', 'auto')
+    return
+  }
+  await expect(page.locator('html')).toHaveCSS('touch-action', 'pan-x pan-y')
+  expect(await page.evaluate(() => document.dispatchEvent(new Event('gesturestart', { cancelable: true })))).toBe(false)
 })

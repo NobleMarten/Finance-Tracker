@@ -1,18 +1,12 @@
 import { useRef, useState } from 'react'
-import { CalendarDays } from 'lucide-react'
+import { CalendarDays, ChevronDown } from 'lucide-react'
 import { dayLabel, minDateInput, todayInput } from '../utils/date'
 import DatePicker from './DatePicker'
 import { cn } from '@/lib/utils'
 
 /**
- * Compact date selector used by the add and edit forms.
- *
- * Opens the app's own calendar rather than the native `<input type="date">`
- * picker: that one is styled by the browser, looks different on every platform,
- * and on desktop Chrome only responds to clicks on its tiny calendar indicator.
- *
- * `changed` drives the highlight — the add form compares against today, the
- * edit form against the expense's original date.
+ * QuietGlass date chip (matches `addExpense.date`), with optional sibling
+ * quick chips (`extraChips`, e.g. «Вчера» and «Повторить» in AddExpense).
  */
 export default function DateChip({
   value,
@@ -20,32 +14,50 @@ export default function DateChip({
   changed,
   onReset,
   resetLabel = 'Сбросить',
+  extraChips = null,
+  compact = false,
 }) {
   const trigger = useRef(null)
   const [open, setOpen] = useState(false)
+  const label = dayLabel(value)[0].toUpperCase() + dayLabel(value).slice(1)
 
   return (
-    <div className="mt-3 flex flex-shrink-0 items-center gap-2">
+    <div
+      className={cn(
+        compact ? 'mt-2 [&>button]:h-9 [&>button]:rounded-[14px]' : 'mt-3',
+        'flex flex-shrink-0 flex-wrap items-center gap-2 max-[380px]:gap-1 max-[380px]:[&>button]:px-2 max-[380px]:[&>button]:text-[12px] max-[380px]:[&>button]:gap-1',
+      )}
+    >
       <button
         type="button"
         ref={trigger}
         onClick={() => setOpen(true)}
         aria-label={`Дата расхода: ${dayLabel(value)}. Изменить`}
         aria-haspopup="dialog"
+        style={{
+          background: 'var(--qg-dateBg)',
+          color: 'var(--qg-dateText)',
+          touchAction: 'manipulation',
+        }}
         className={cn(
-          'flex h-9 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-150 active:scale-95',
-          changed ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground/75 shadow-soft ring-1 ring-black/[0.03] hover:bg-muted',
+          'flex h-[42px] items-center gap-2 rounded-[16px] px-3.5 text-[14px] font-semibold tracking-[-0.01em] transition-[filter,transform] duration-150 hover:brightness-110 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]',
+          changed
+            ? 'border border-[var(--qg-accent)]/45'
+            : 'border border-white/[0.06]',
         )}
       >
-        <CalendarDays className="h-4 w-4" strokeWidth={2} />
-        {dayLabel(value)[0].toUpperCase() + dayLabel(value).slice(1)}
+        <CalendarDays className="h-[18px] w-[18px] shrink-0" style={{ color: 'var(--qg-dateIcon)' }} strokeWidth={2} />
+        <span>{label}</span>
+        <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-85" style={{ color: 'var(--qg-dateIcon)' }} strokeWidth={2.2} />
       </button>
 
-      {changed && onReset && (
+      {extraChips}
+
+      {changed && onReset && !extraChips && (
         <button
           type="button"
           onClick={onReset}
-          className="rounded-full px-2.5 py-1.5 text-[12px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
+          className="h-[42px] rounded-[16px] bg-white/[0.043] px-3.5 text-[13px] font-semibold text-[var(--qg-secondary)] transition-colors hover:bg-white/[0.08] hover:text-[var(--qg-primary)]"
         >
           {resetLabel}
         </button>

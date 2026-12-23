@@ -16,8 +16,9 @@ test('screens', async ({ page }, testInfo) => {
   await shot(page, testInfo, '01-home')
 
   if (mobile) {
-    await page.getByRole('tab', { name: /Неделя/ }).click()
-    await page.getByRole('tab', { name: /Неделя/ }).click()
+    await page.getByRole('button', { name: /Период: Месяц/ }).click()
+    await page.getByRole('option', { name: 'Неделя' }).click()
+    await expect(page.getByRole('tabpanel')).toHaveAccessibleName('Потрачено за неделю')
     await settle(page)
     await shot(page, testInfo, '02-home-week-open')
   }
@@ -62,7 +63,7 @@ test('screens', async ({ page }, testInfo) => {
   await page.keyboard.press('Escape')
   await settle(page)
 
-  await page.getByRole('button', { name: /Кофе 09:12/ }).first().click()
+  await page.getByRole('button', { name: /^Кофе Сегодня, 09:12/ }).first().click()
   await settle(page)
   await shot(page, testInfo, '09-edit')
   await page.keyboard.press('Escape')

@@ -2,140 +2,451 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ─── Design tokens ─── */
-/* One light theme. Two layers live here:
-   - shadcn/ui channels (`--primary: 31 43 77`) consumed by Tailwind as
-     rgb(var(--x) / <alpha>), so `bg-primary/90` works;
-   - the older semantic tokens (--bg-surface, --text-secondary, --accent …)
-     that the screens read through inline styles. Both point at one palette. */
+/* ─── QuietGlass Design System ───
+   Four dark themes keyed by ft_theme (data-theme="a|b|c|d"):
+   a = Океан (ocean.elyx), b = Закат (sunset.elyx),
+   c = Лаванда (ui.elyx), d = Вино (ruby.elyx).
+   Zero backdrop-filter blur and zero continuous background animations. */
+
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  /* shadcn/ui */
-  --background: 242 244 248;
-  --foreground: 14 20 48;
-  --card: 255 255 255;
-  --card-foreground: 14 20 48;
-  --popover: 255 255 255;
-  --popover-foreground: 14 20 48;
-  --primary: 31 43 77;           /* #1f2b4d */
-  --primary-deep: 14 20 48;      /* #0e1430 */
-  --primary-foreground: 255 255 255;
-  --secondary: 238 241 246;
-  --secondary-foreground: 31 43 77;
-  --muted: 238 241 246;
-  --muted-foreground: 92 101 124;
-  --destructive: 217 54 62;
-  --destructive-foreground: 255 255 255;
-  --success-rgb: 24 135 74;
-  --border: 228 231 238;
-  --input: 222 226 234;
-  --ring: 31 43 77;
-  --radius: 1rem;
+  --destructive: 255 112 128;
+  --destructive-foreground: 255 249 253;
+  --success-rgb: 112 224 166;
+  --radius: 1.25rem;
 
-  /* Semantic tokens */
-  --bg-base: rgb(var(--background));
-  --bg-surface: rgb(var(--card));
-  --bg-elevated: #F1F3F7;
-  --bg-hover: #ECEFF4;
+  --danger: #ff7e8d;
+  --danger-soft: rgba(255, 112, 128, 0.14);
+  --danger-border: rgba(255, 112, 128, 0.32);
+  --success: #7fd9b2;
+  --success-soft: rgba(127, 217, 178, 0.14);
+  --warning: #f5b971;
+  --warning-soft: rgba(245, 185, 113, 0.12);
+  --warning-border: rgba(245, 185, 113, 0.34);
 
-  --border-subtle: rgba(14, 20, 48, 0.07);
-  --border-muted: rgba(14, 20, 48, 0.05);
+  --overlay: rgba(255, 255, 255, 0.06);
+  --bg-elevated: rgba(255, 255, 255, 0.055);
+  --bg-hover: rgba(255, 255, 255, 0.09);
+  --border-subtle: rgba(255, 255, 255, 0.106);
+  --border-muted: rgba(255, 255, 255, 0.071);
+  --scrim: rgba(11, 9, 28, 0.66);
 
-  --text-primary: rgb(var(--foreground));
-  --text-secondary: rgba(14, 20, 48, 0.64);
-  --text-tertiary: rgb(var(--muted-foreground));
-  --text-ghost: var(--text-tertiary);
+  --glass-fill-1: rgba(255, 255, 255, 0.114);
+  --glass-fill-2: rgba(255, 255, 255, 0.043);
+  --glass-edge: rgba(255, 255, 255, 0.157);
+  --glass-highlight: rgba(255, 255, 255, 0.18);
 
-  --accent: rgb(var(--primary));
-  --accent-rgb: var(--primary);
-  --accent-soft: rgb(var(--primary) / 0.08);
-  --accent-glow: rgb(var(--primary) / 0.18);
-  --on-accent: #fff;
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 8px 24px -10px rgba(0, 0, 0, 0.55);
+  --shadow-surface: 0 6px 20px -10px rgba(0, 0, 0, 0.5);
+  --shadow-float: 0 4px 22px rgba(0, 0, 0, 0.6);
+  --shadow-key: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-pop: 0 12px 36px rgba(0, 0, 0, 0.67);
+  --shadow-menu-up: 0 -12px 40px -8px rgba(0, 0, 0, 0.65);
+  --shadow-modal: 0 24px 64px -12px rgba(0, 0, 0, 0.78);
 
-  --danger: #D9363E;
-  --danger-soft: rgba(217, 54, 62, 0.09);
-  --danger-border: rgba(217, 54, 62, 0.28);
-  --success: #18874A;
-  --success-soft: rgba(24, 135, 74, 0.10);
-  --warning: #B4580B;
-  --warning-soft: rgba(230, 130, 30, 0.10);
-  --warning-border: rgba(230, 130, 30, 0.3);
+  --skeleton-a: rgba(255, 255, 255, 0.06);
+  --skeleton-b: rgba(255, 255, 255, 0.12);
 
-  --overlay: rgba(14, 20, 48, 0.04);
-  --glass: rgba(255, 255, 255, 0.92);
-  --sidebar-tint: rgba(255, 255, 255, 0.7);
-  --highlight: rgba(255, 255, 255, 0.7);
-  --scrim: rgba(14, 20, 48, 0.38);
+  --avatar-fg-l: 76%;
+  --avatar-bg-a: 0.16;
 
-  --shadow-sm: 0 1px 2px rgba(14, 20, 48, 0.05), 0 4px 12px rgba(14, 20, 48, 0.06);
-  --shadow-card: 0 1px 2px rgba(14, 20, 48, 0.04), 0 8px 24px -8px rgba(14, 20, 48, 0.10);
-  --shadow-surface: 0 1px 2px rgba(14, 20, 48, 0.04), 0 6px 18px -8px rgba(14, 20, 48, 0.10);
-  --shadow-float: 0 2px 6px rgba(14, 20, 48, 0.06), 0 14px 34px -10px rgba(14, 20, 48, 0.25);
-  --shadow-key: 0 1px 2px rgba(14, 20, 48, 0.06), 0 0 0 1px rgba(14, 20, 48, 0.04);
-  --shadow-pop: 0 0 0 1px rgba(14, 20, 48, 0.05), 0 24px 48px -12px rgba(14, 20, 48, 0.22);
-  --shadow-menu-up: 0 0 0 1px rgba(14, 20, 48, 0.05), 0 -12px 40px -8px rgba(14, 20, 48, 0.18);
-  --shadow-modal: 0 0 0 1px rgba(14, 20, 48, 0.05), 0 40px 80px -20px rgba(14, 20, 48, 0.32);
-
-  --app-bg: var(--bg-base);
-  --bg-popover: var(--bg-surface);
-
-  /* Navy hero panels (period totals on History / Stats). */
-  --hero-bg: var(--navy-gradient);
-  --hero-border: rgba(255, 255, 255, 0.08);
-  --hero-shadow: 0 18px 40px -18px rgba(14, 20, 48, 0.55);
-
-  --skeleton-a: #E9ECF2;
-  --skeleton-b: #F5F6F9;
-
-  --avatar-fg-l: 40%;
-  --avatar-bg-a: 0.12;
-
-  --radius-sm: 10px;
-  --radius-md: 16px;
-  --radius-lg: 20px;
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 23px;
   --radius-full: 9999px;
 
   --font-ui: 'Manrope', system-ui, sans-serif;
-  /* Kept as an alias so old inline `fontFamily: var(--font-mono)` stays harmless:
-     figures use Manrope with tabular-nums, no monospace face any more. */
   --font-mono: var(--font-ui);
 }
 
-/* Anything sitting on navy flips to white-on-navy. Children keep reading the
-   normal tokens and just work. */
-.hero, .on-navy {
-  --text-primary: #FFFFFF;
-  --text-secondary: rgba(255, 255, 255, 0.78);
-  --text-tertiary: rgba(255, 255, 255, 0.90);
-  --text-ghost: var(--text-tertiary);
-
-  --accent: #FFFFFF;
-  --accent-rgb: 255 255 255;
-  --accent-soft: rgba(255, 255, 255, 0.14);
-  --accent-glow: rgba(0, 0, 0, 0.25);
-  --on-accent: rgb(var(--primary));
-
-  --border-subtle: rgba(255, 255, 255, 0.14);
-  --border-muted: rgba(255, 255, 255, 0.10);
-  --overlay: rgba(255, 255, 255, 0.10);
-  --bg-hover: rgba(255, 255, 255, 0.16);
-  --bg-elevated: rgba(255, 255, 255, 0.10);
-
-  --danger: #FFC2C7;
-  --danger-soft: rgba(255, 255, 255, 0.14);
-  --success: #A7F0C6;
-  --success-soft: rgba(255, 255, 255, 0.14);
+/* ─── Theme a: Океан (ocean.elyx) ─── */
+:root,
+[data-theme='a'] {
+  --qg-base: #060a10;
+  --qg-base-rgb: 6 10 16;
+  --qg-surface: #101921;
+  --qg-surface-rgb: 16 25 33;
+  --qg-aura: #11385c;
+  --qg-dusk: #111d36;
+  --qg-tint: #0d1621;
+  --qg-primary: #f8fbff;
+  --qg-primary-rgb: 248 251 255;
+  --qg-secondary: #b5c6e0;
+  --qg-quiet: #a1b4ce;
+  --qg-quiet-rgb: 161 180 206;
+  --qg-accent: #8dcaff;
+  --qg-accent-rgb: 141 202 255;
+  --qg-currency: #c3e3ff;
+  --qg-divider: rgba(255, 255, 255, 0.071);
+  --qg-ribbon: #376fc6;
+  --qg-ribbonMid: #284e8c;
+  --qg-ribbonEnd: #121e34;
+  --qg-panelHot: rgba(23, 61, 108, 0.871);
+  --qg-panelDark: rgba(14, 22, 37, 0.871);
+  --qg-panelEnd: rgba(20, 47, 77, 0.871);
+  --qg-statsLight: rgba(30, 57, 91, 0.871);
+  --qg-statsDark: rgba(16, 23, 34, 0.871);
+  --qg-graphDark: #152941;
+  --qg-graphLight: #164682;
+  --qg-plusTop: #519eff;
+  --qg-plusEnd: #2366df;
+  --qg-plusGlow: rgba(41, 148, 254, 0.333);
+  --qg-saveTop: #519eff;
+  --qg-button: #225ad5;
+  --qg-button-rgb: 34 90 213;
+  --qg-expenseTint: #142f4d;
+  --qg-navTop: #1b283f;
+  --qg-navEnd: #101e2d;
+  --qg-sheetTop: #101921;
+  --qg-sheetEnd: #060a10;
+  --qg-key: rgba(255, 255, 255, 0.063);
+  --qg-dateBg: #0d1621;
+  --qg-dateText: #8dcaff;
+  --qg-dateIcon: #8dcaff;
+  --qg-chartTop: #202d4b;
+  --qg-chartEnd: #111d30;
+  --qg-barLight: #cbffff;
+  --qg-barMid: #6badfc;
+  --qg-barEnd: #3268e2;
+  --qg-barValue: #b6f3ff;
+  --qg-dormantTop: #627b9a;
+  --qg-dormantEnd: #2b3c58;
 }
 
-svg [role="button"]:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
+/* ─── Theme b: Закат (sunset.elyx) ─── */
+[data-theme='b'] {
+  --qg-base: #0c070c;
+  --qg-base-rgb: 12 7 12;
+  --qg-surface: #20141c;
+  --qg-surface-rgb: 32 20 28;
+  --qg-aura: #571335;
+  --qg-dusk: #2c1429;
+  --qg-tint: #21101b;
+  --qg-primary: #fff9fd;
+  --qg-primary-rgb: 255 249 253;
+  --qg-secondary: #d5bdcf;
+  --qg-quiet: #bba5ba;
+  --qg-quiet-rgb: 187 165 186;
+  --qg-accent: #ff94c3;
+  --qg-accent-rgb: 255 148 195;
+  --qg-currency: #ffd5ed;
+  --qg-divider: rgba(255, 255, 255, 0.071);
+  --qg-ribbon: #c33984;
+  --qg-ribbonMid: #702f59;
+  --qg-ribbonEnd: #351c2a;
+  --qg-panelHot: rgba(97, 32, 63, 0.871);
+  --qg-panelDark: rgba(36, 19, 28, 0.871);
+  --qg-panelEnd: rgba(70, 32, 49, 0.871);
+  --qg-statsLight: rgba(83, 36, 62, 0.871);
+  --qg-statsDark: rgba(34, 19, 25, 0.871);
+  --qg-graphDark: #432033;
+  --qg-graphLight: #732244;
+  --qg-plusTop: #f4549c;
+  --qg-plusEnd: #c22b82;
+  --qg-plusGlow: rgba(231, 64, 129, 0.333);
+  --qg-saveTop: #f4549c;
+  --qg-button: #ac2675;
+  --qg-button-rgb: 172 38 117;
+  --qg-expenseTint: #462031;
+  --qg-navTop: #2e2032;
+  --qg-navEnd: #201422;
+  --qg-sheetTop: #20141c;
+  --qg-sheetEnd: #0c070c;
+  --qg-key: rgba(255, 255, 255, 0.063);
+  --qg-dateBg: #21101b;
+  --qg-dateText: #ff94c3;
+  --qg-dateIcon: #ff94c3;
+  --qg-chartTop: #33223c;
+  --qg-chartEnd: #1b1524;
+  --qg-barLight: #ffe4c6;
+  --qg-barMid: #f591d2;
+  --qg-barEnd: #b043b7;
+  --qg-barValue: #ffd5e2;
+  --qg-dormantTop: #8b6c8c;
+  --qg-dormantEnd: #4b364f;
 }
 
-.on-navy button:focus-visible, .on-navy [role="tabpanel"]:focus-visible {
-  outline: 2px solid white;
-  outline-offset: 3px;
+/* ─── Theme c: Лаванда (ui.elyx) ─── */
+[data-theme='c'] {
+  --qg-base: #08070b;
+  --qg-base-rgb: 8 7 11;
+  --qg-surface: #18131d;
+  --qg-surface-rgb: 24 19 29;
+  --qg-aura: #39205a;
+  --qg-dusk: #211431;
+  --qg-tint: #181120;
+  --qg-primary: #fbfaff;
+  --qg-primary-rgb: 251 250 255;
+  --qg-secondary: #c0bad2;
+  --qg-quiet: #a7a3bc;
+  --qg-quiet-rgb: 167 163 188;
+  --qg-accent: #be9aff;
+  --qg-accent-rgb: 190 154 255;
+  --qg-currency: #d6ccff;
+  --qg-divider: rgba(255, 255, 255, 0.071);
+  --qg-ribbon: #9650f3;
+  --qg-ribbonMid: #492773;
+  --qg-ribbonEnd: #22182e;
+  --qg-panelHot: rgba(61, 38, 89, 0.871);
+  --qg-panelDark: rgba(26, 19, 35, 0.871);
+  --qg-panelEnd: rgba(53, 33, 64, 0.871);
+  --qg-statsLight: rgba(55, 36, 79, 0.871);
+  --qg-statsDark: rgba(25, 18, 30, 0.871);
+  --qg-graphDark: #301a42;
+  --qg-graphLight: #482577;
+  --qg-plusTop: #9853fb;
+  --qg-plusEnd: #7235e9;
+  --qg-plusGlow: rgba(155, 103, 250, 0.333);
+  --qg-saveTop: #9853fb;
+  --qg-button: #7036dc;
+  --qg-button-rgb: 112 54 220;
+  --qg-expenseTint: #352140;
+  --qg-navTop: #252233;
+  --qg-navEnd: #191824;
+  --qg-sheetTop: #18131d;
+  --qg-sheetEnd: #08070b;
+  --qg-key: rgba(255, 255, 255, 0.063);
+  --qg-dateBg: #181120;
+  --qg-dateText: #be9aff;
+  --qg-dateIcon: #be9aff;
+  --qg-chartTop: #2a263f;
+  --qg-chartEnd: #191724;
+  --qg-barLight: #c5edff;
+  --qg-barMid: #a88bfd;
+  --qg-barEnd: #7344e9;
+  --qg-barValue: #cfeaff;
+  --qg-dormantTop: #77748d;
+  --qg-dormantEnd: #37354b;
+}
+
+/* ─── Theme d: Вино (ruby.elyx) ─── */
+[data-theme='d'] {
+  --qg-base: #070607;
+  --qg-base-rgb: 7 6 7;
+  --qg-surface: #1d1113;
+  --qg-surface-rgb: 29 17 19;
+  --qg-aura: #520e19;
+  --qg-dusk: #270d14;
+  --qg-tint: #1c0c11;
+  --qg-primary: #fff9fd;
+  --qg-primary-rgb: 255 249 253;
+  --qg-secondary: #d5bdcf;
+  --qg-quiet: #bba5ba;
+  --qg-quiet-rgb: 187 165 186;
+  --qg-accent: #ff8292;
+  --qg-accent-rgb: 255 130 146;
+  --qg-currency: #ffd5ed;
+  --qg-divider: rgba(255, 255, 255, 0.071);
+  --qg-ribbon: #c73e50;
+  --qg-ribbonMid: #742731;
+  --qg-ribbonEnd: #321b22;
+  --qg-panelHot: rgba(95, 24, 37, 0.871);
+  --qg-panelDark: rgba(36, 15, 21, 0.871);
+  --qg-panelEnd: rgba(73, 26, 34, 0.871);
+  --qg-statsLight: rgba(89, 32, 43, 0.871);
+  --qg-statsDark: rgba(33, 17, 22, 0.871);
+  --qg-graphDark: #42191f;
+  --qg-graphLight: #7c1d2b;
+  --qg-plusTop: #ff4457;
+  --qg-plusEnd: #e90835;
+  --qg-plusGlow: rgba(255, 30, 67, 0.333);
+  --qg-saveTop: #ff4457;
+  --qg-button: #ea1037;
+  --qg-button-rgb: 234 16 55;
+  --qg-expenseTint: #491a22;
+  --qg-navTop: #2e2032;
+  --qg-navEnd: #201422;
+  --qg-sheetTop: #1d1113;
+  --qg-sheetEnd: #070607;
+  --qg-key: rgba(255, 255, 255, 0.063);
+  --qg-dateBg: #1c0c11;
+  --qg-dateText: #ff8292;
+  --qg-dateIcon: #ff8292;
+  --qg-chartTop: #33223c;
+  --qg-chartEnd: #1b1524;
+  --qg-barLight: #ffe4c6;
+  --qg-barMid: #f591d2;
+  --qg-barEnd: #b043b7;
+  --qg-barValue: #ffd5e2;
+  --qg-dormantTop: #8b6c8c;
+  --qg-dormantEnd: #4b364f;
+}
+
+/* ─── Semantic & shadcn/ui channel bindings (derived from active theme) ─── */
+:root,
+[data-theme] {
+  --mesh-top: var(--qg-base);
+
+  --background: var(--qg-base-rgb);
+  --foreground: var(--qg-primary-rgb);
+  --card: var(--qg-surface-rgb);
+  --card-foreground: var(--qg-primary-rgb);
+  --popover: var(--qg-surface-rgb);
+  --popover-foreground: var(--qg-primary-rgb);
+  --primary: var(--qg-button-rgb);
+  --primary-deep: var(--qg-base-rgb);
+  --primary-foreground: 255 255 255;
+  --secondary: 38 35 48;
+  --secondary-foreground: var(--qg-primary-rgb);
+  --muted: 32 30 42;
+  --muted-foreground: var(--qg-quiet-rgb);
+  --border: 60 58 74;
+  --input: 64 62 78;
+  --ring: var(--qg-accent-rgb);
+
+  --bg-base: var(--qg-base);
+  --bg-surface: var(--qg-surface);
+  --bg-popover: var(--qg-surface);
+  --app-bg: var(--qg-base);
+
+  --text-primary: var(--qg-primary);
+  --text-secondary: var(--qg-secondary);
+  --text-tertiary: var(--qg-quiet);
+  --text-ghost: rgba(255, 255, 255, 0.38);
+
+  --accent: var(--qg-accent);
+  --accent-rgb: var(--qg-accent-rgb);
+  --accent-soft: rgb(var(--qg-accent-rgb) / 0.14);
+  --accent-glow: var(--qg-plusGlow);
+  --on-accent: #ffffff;
+
+  --navy-gradient: linear-gradient(135deg, var(--qg-ribbon) 0%, var(--qg-ribbonMid) 55%, var(--qg-ribbonEnd) 100%);
+  --hero-bg: linear-gradient(125deg, var(--qg-statsLight) 0%, var(--qg-statsDark) 55%, var(--qg-graphDark) 100%);
+  --hero-border: rgba(255, 255, 255, 0.13);
+  --hero-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.65);
+
+  --chart-top: var(--qg-barLight);
+  --chart-bottom: var(--qg-barEnd);
+  --chart-active: var(--qg-accent);
+}
+
+/* Keep .hero / .on-navy coherent on dark themed panels. */
+.hero,
+.on-navy {
+  --text-primary: var(--qg-primary);
+  --text-secondary: var(--qg-secondary);
+  --text-tertiary: var(--qg-quiet);
+  --text-ghost: rgba(255, 255, 255, 0.36);
+}
+
+/* ─── QuietGlass Surfaces (no blur, no continuous animations) ─── */
+.qg-atmosphere {
+  --dock-clearance: 32px;
+  background-color: var(--qg-base);
+  background-image:
+    radial-gradient(84% 38% at 30% -4%, var(--qg-aura) 0%, var(--qg-dusk) 50%, transparent 100%),
+    radial-gradient(95% 42% at 32% 52%, var(--qg-tint) 0%, transparent 100%);
+  background-repeat: no-repeat;
+}
+
+.qg-ribbon {
+  background: linear-gradient(115deg, var(--qg-ribbon) 0%, var(--qg-ribbonMid) 52%, var(--qg-ribbonEnd) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.118);
+  border-radius: 19px;
+}
+
+.qg-quick-panel {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(117deg, var(--qg-panelHot) 0%, var(--qg-panelDark) 52%, var(--qg-panelEnd) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.125);
+  border-radius: 23px;
+}
+.qg-quick-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(66% 85% at 40% -29%, var(--qg-plusGlow) 0%, transparent 100%),
+    linear-gradient(157deg, rgba(255, 255, 255, 0.098) 0%, rgba(255, 255, 255, 0.012) 48%, rgba(255, 255, 255, 0.035) 100%);
+}
+
+.qg-glass-card {
+  background:
+    radial-gradient(92% 95% at 0% 100%, rgba(255, 255, 255, 0.016) 0%, transparent 100%),
+    linear-gradient(137deg, rgba(255, 255, 255, 0.078) 0%, rgba(255, 255, 255, 0.031) 52%, rgba(255, 255, 255, 0.059) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.106);
+  border-radius: 23px;
+}
+
+.qg-stats-card {
+  background: linear-gradient(125deg, var(--qg-statsLight) 0%, var(--qg-statsDark) 55%, var(--qg-graphDark) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 23px;
+}
+
+.qg-popover {
+  background: linear-gradient(134deg, rgba(53, 48, 65, 0.996) 0%, rgba(31, 28, 40, 0.985) 55%, rgba(37, 32, 43, 0.985) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.208);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.67);
+  border-radius: 23px;
+}
+
+.qg-dock {
+  padding-bottom: var(--dock-inset, max(16px, env(safe-area-inset-bottom)));
+}
+
+/* Keep the scrollport above the dock. Only the last few pixels fade. */
+.qg-dock::before {
+  content: '';
+  position: absolute;
+  inset: -24px 0 100%;
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--qg-base));
+}
+
+.qg-nav-dock {
+  background: linear-gradient(142deg, rgba(37, 35, 42, 0.90) 0%, rgba(16, 16, 21, 0.84) 50%, rgba(31, 29, 35, 0.90) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.188);
+  box-shadow: 0 4px 22px rgba(0, 0, 0, 0.6);
+  border-radius: 31px;
+}
+
+.qg-sheet {
+  background: linear-gradient(180deg, var(--qg-sheetTop) 0%, var(--qg-sheetEnd) 65%, var(--qg-surface) 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.085);
+}
+
+.qg-action-btn {
+  background: linear-gradient(180deg, var(--qg-saveTop) 0%, var(--qg-button) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.098);
+  color: var(--qg-primary);
+  border-radius: 18px;
+}
+
+.qg-profile-btn {
+  background: linear-gradient(140deg, rgba(255, 255, 255, 0.114) 0%, rgba(255, 255, 255, 0.027) 52%, rgba(255, 255, 255, 0.063) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.157);
+}
+
+.qg-disc {
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.129) 0%, rgba(255, 255, 255, 0.039) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+}
+
+.qg-disc-primary {
+  background: linear-gradient(146deg, var(--qg-plusTop) 0%, var(--qg-plusEnd) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.188);
+  box-shadow: 0 5px 17px var(--qg-plusGlow);
+}
+
+/* Legacy aliases preserved so existing classes degrade cleanly on dark canvas */
+.mesh {
+  position: relative;
+  background-color: var(--qg-base);
+  background-image: radial-gradient(84% 110% at 30% -8%, var(--qg-aura) 0%, var(--qg-dusk) 55%, var(--qg-base) 100%);
+}
+
+.glass {
+  background: linear-gradient(180deg, var(--glass-fill-1), var(--glass-fill-2));
+  border: 1px solid var(--glass-edge);
+}
+
+.sheet-flow {
+  background: transparent;
 }
 
 /* ─── Monetary figures ─── */
@@ -155,19 +466,14 @@ svg [role="button"]:focus-visible {
 }
 
 html {
-  /* Stop mobile browsers from inflating large text independently of layout,
-     which overflowed the Stats hero card on some devices. */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  /* The canvas behind everything. A plain colour: a gradient here gets sized
-     to the zero-height body (the whole app is position: fixed) and paints an
-     off-colour band. No explicit height on html/body either — a full-height
-     document lets iOS rubber-band the whole app, toolbar included. */
-  background: var(--bg-base);
+  background: var(--qg-base);
 }
 
 body {
-  color: var(--text-primary);
+  background: var(--qg-base);
+  color: var(--qg-primary);
   font-family: var(--font-ui);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
@@ -193,7 +499,7 @@ input, button, select, textarea {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: var(--border-subtle);
+    background: rgba(255, 255, 255, 0.14);
     border-radius: var(--radius-full);
   }
 }
@@ -206,7 +512,7 @@ input, button, select, textarea {
   scrollbar-width: none;
 }
 
-/* ─── Animations ─── */
+/* ─── Animations (short, purposeful, reduced-motion safe) ─── */
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
@@ -222,7 +528,7 @@ input, button, select, textarea {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.2);
+  border: 2px solid rgba(255, 255, 255, 0.25);
   border-top-color: #fff;
   vertical-align: middle;
 }
@@ -236,174 +542,100 @@ input, button, select, textarea {
 }
 
 @keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes scaleIn {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 @keyframes shimmer {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
-}
-
-@keyframes subtlePulse {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgb(var(--accent-rgb) / 0.3);
-  }
-  50% {
-    box-shadow: 0 0 16px 4px rgb(var(--accent-rgb) / 0.15);
-  }
-}
-
-@keyframes textPulseGlow {
-  0%, 100% {
-    color: var(--text-primary);
-  }
-  50% {
-    color: var(--accent);
-  }
-}
-
-.animate-text-glow {
-  animation: textPulseGlow 5s ease-in-out infinite;
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
 }
 
 .animate-fade-in {
-  animation: fadeIn 0.4s ease-out both;
-}
-
-.animate-fade-in-up {
-  animation: fadeInUp 0.5s ease-out both;
+  animation: fadeIn 0.22s ease-out both;
 }
 
 .animate-scale-in {
-  animation: scaleIn 0.35s ease-out both;
+  animation: scaleIn 0.2s ease-out both;
 }
 
-/* stagger delays */
-.delay-1 { animation-delay: 0.05s; }
-.delay-2 { animation-delay: 0.1s; }
-.delay-3 { animation-delay: 0.15s; }
-.delay-4 { animation-delay: 0.2s; }
-.delay-5 { animation-delay: 0.25s; }
-.delay-6 { animation-delay: 0.3s; }
+.delay-1 { animation-delay: 0.04s; }
+.delay-2 { animation-delay: 0.08s; }
+.delay-3 { animation-delay: 0.12s; }
 
 /* ─── Toast ─── */
 @keyframes toastIn {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 20px);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
+  from { opacity: 0; transform: translate(-50%, 16px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
 }
 
 .animate-toast-in {
-  animation: toastIn 0.3s ease-out both;
+  animation: toastIn 0.24s ease-out both;
 }
 
-/* Desktop toast — corner-anchored, so it slides in sideways instead of upward. */
 @keyframes toastInRight {
-  from {
-    opacity: 0;
-    transform: translateX(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
 }
 
 .animate-toast-in-right {
-  animation: toastInRight 0.3s ease-out both;
+  animation: toastInRight 0.24s ease-out both;
 }
 
-/* ─── Surface utility ─── */
+/* ─── Surface utilities ─── */
 .surface {
-  background: var(--bg-surface);
+  background: var(--qg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-surface);
 }
 
 .surface-elevated {
-  background: var(--bg-popover);
+  background: var(--qg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
 }
 
-/* ─── Auth pages ─── */
+/* ─── Auth pages (no backdrop-filter blur) ─── */
 .auth-page {
-  background: var(--app-bg);
-}
-
-.auth-card {
-  background: var(--glass);
-  border: 1px solid var(--border-subtle);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: var(--qg-base);
 }
 
 .auth-input {
-  background: var(--bg-elevated);
-  border: 1px solid transparent;
-  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.048);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--qg-primary);
   outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+@media (max-width: 1023px) {
+  /* Avoid Safari zooming into small text inputs on focus. */
+  .auth-input { font-size: 16px; }
 }
 
 .auth-input::placeholder {
-  color: var(--text-ghost);
-  opacity: 1;
+  color: var(--qg-quiet);
+  opacity: 0.72;
 }
 
 .auth-input:focus {
-  border-color: transparent;
-  background: var(--bg-surface);
-  box-shadow: 0 0 0 2px var(--accent);
+  border-color: var(--qg-accent);
+  background: rgba(255, 255, 255, 0.075);
 }
 
 .auth-icon-btn {
-  color: var(--text-secondary);
-  transition: background 0.15s, color 0.15s;
+  color: var(--qg-secondary);
+  transition: background-color 0.15s, color 0.15s;
 }
 
 .auth-icon-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--qg-primary);
 }
 
 /* ─── Skeleton loader ─── */
@@ -415,160 +647,11 @@ input, button, select, textarea {
     var(--skeleton-a) 75%
   );
   background-size: 200% 100%;
-  animation: shimmer 1.8s ease-in-out infinite;
+  animation: shimmer 1.8s ease-in-out 3;
   border-radius: var(--radius-sm);
 }
 
-/* ─── Gradient themes ───
-   The user picks one in Профиль; <html data-theme="a|b|c"> (set before first
-   paint by the inline script in index.html). Each theme owns:
-   --mesh-top     header top edge = status bar colour (theme-color in lib/theme.js)
-   --mesh-base    the header's own background
-   --mesh-layers  glow blobs (in .mesh::before)
-   --navy-gradient compact version for small accent surfaces (Прогноз, avatar, logo)
-   --fab-*        the «+» button in the bottom nav
-   --chart-*      daily bars on Статистика (gradient + selected bar)
-   --sheet-*      tint where the light sheet meets the header
-   Gradients interpolate in oklch: no grey mud between hues. */
-:root,
-[data-theme='a'] {
-  /* Ocean — blue mesh, pink corners (docs/IMG_2522) */
-  --mesh-top: #2c3f7d;
-  --mesh-base: linear-gradient(in oklch 180deg, #34488a 0%, #2b4080 45%, #2a3b78 100%);
-  --mesh-layers:
-    radial-gradient(in oklch 34% 20% at 8% 6%, #b77fd0 0%, oklch(0.62 0.12 320 / 0) 100%),
-    radial-gradient(in oklch 30% 16% at 0% 16%, #c06a9e 0%, oklch(0.6 0.13 350 / 0) 100%),
-    radial-gradient(in oklch 40% 22% at 92% 4%, #6d8ff0 0%, oklch(0.65 0.14 265 / 0) 100%),
-    radial-gradient(in oklch 44% 22% at 38% 36%, #4f8fdc 0%, oklch(0.62 0.13 250 / 0) 100%),
-    radial-gradient(in oklch 40% 22% at 92% 34%, #1f2c5a 0%, oklch(0.27 0.08 268 / 0) 100%),
-    radial-gradient(in oklch 44% 20% at 46% 62%, #22305e 0%, oklch(0.28 0.08 268 / 0) 100%),
-    radial-gradient(in oklch 44% 24% at 6% 82%, #4d86ee 0%, oklch(0.63 0.16 260 / 0) 100%),
-    radial-gradient(in oklch 40% 22% at 100% 86%, #a97cae 0%, oklch(0.62 0.08 330 / 0) 100%);
-  --navy-gradient:
-    radial-gradient(in oklch 70% 60% at 0% 0%, oklch(0.62 0.13 320 / 0.55) 0%, oklch(0.62 0.13 320 / 0) 100%),
-    radial-gradient(in oklch 80% 70% at 100% 100%, oklch(0.63 0.16 258 / 0.7) 0%, oklch(0.63 0.16 258 / 0) 100%),
-    linear-gradient(in oklch 160deg, #34488a 0%, #22305e 100%);
-  --fab-bg: linear-gradient(in oklch 145deg, #5b8ff0 0%, #34488a 100%);
-  --fab-shadow: 0 8px 20px -6px rgba(44, 63, 125, 0.65);
-  --chart-top: #3f63d0;
-  --chart-bottom: #8fb0f0;
-  --chart-active: #2c3f7d;
-  --sheet-tint: oklch(0.95 0.025 262);
-  --sheet-glow: oklch(0.55 0.15 262 / 0.35);
-  --grain-opacity: 0.035;
-}
-[data-theme='b'] {
-  /* Sunset — violet → magenta, peach glow (docs/IMG_2523) */
-  --mesh-top: #24084a;
-  --mesh-base: linear-gradient(in oklch 200deg, #1d043f 0%, #3b1882 30%, #7614b6 62%, #b21eca 100%);
-  --mesh-layers:
-    radial-gradient(in oklch 40% 30% at 100% 0%, #16032e 0%, oklch(0.18 0.08 300 / 0) 100%),
-    radial-gradient(in oklch 46% 26% at 0% 64%, #c40fdc 0%, oklch(0.55 0.28 318 / 0) 100%),
-    radial-gradient(in oklch 52% 26% at 56% 100%, #e46ad6 0%, oklch(0.70 0.20 330 / 0) 100%),
-    radial-gradient(in oklch 40% 30% at 104% 74%, #f6956a 0%, oklch(0.75 0.13 45 / 0) 100%);
-  --navy-gradient:
-    radial-gradient(in oklch 70% 70% at 100% 100%, oklch(0.75 0.13 45 / 0.55) 0%, oklch(0.75 0.13 45 / 0) 100%),
-    linear-gradient(in oklch 200deg, #2a0a5c 0%, #6a14b0 60%, #b21eca 100%);
-  --fab-bg: linear-gradient(in oklch 145deg, #c43ad6 0%, #4f1da4 100%);
-  --fab-shadow: 0 8px 20px -6px rgba(118, 20, 182, 0.6);
-  --chart-top: #8d16c4;
-  --chart-bottom: #e46ad6;
-  --chart-active: #5a12a0;
-  --sheet-tint: oklch(0.95 0.03 330);
-  --sheet-glow: oklch(0.60 0.22 320 / 0.40);
-  --grain-opacity: 0.035;
-}
-[data-theme='c'] {
-  /* Lavender — navy on the left (under the balance), soft glow on the right
-     (docs/IMG_2524, mirrored) */
-  --mesh-top: #3a3466;
-  --mesh-base: linear-gradient(in oklch 260deg, #8a68a2 0%, #5f5892 45%, #2c295c 85%, #201e49 100%);
-  --mesh-layers:
-    radial-gradient(in oklch 60% 40% at 100% 48%, #d8b0e2 0%, oklch(0.80 0.08 315 / 0) 100%),
-    radial-gradient(in oklch 40% 30% at 0% 0%, #1a1a40 0%, oklch(0.22 0.07 280 / 0) 100%),
-    radial-gradient(in oklch 70% 24% at 60% 100%, #4a3468 0%, oklch(0.35 0.08 305 / 0) 100%);
-  --navy-gradient:
-    radial-gradient(in oklch 80% 80% at 100% 30%, oklch(0.80 0.08 315 / 0.6) 0%, oklch(0.80 0.08 315 / 0) 100%),
-    linear-gradient(in oklch 250deg, #6f5a98 0%, #2c295c 100%);
-  --fab-bg: linear-gradient(in oklch 145deg, #9a7cc0 0%, #3a3466 100%);
-  --fab-shadow: 0 8px 20px -6px rgba(58, 52, 102, 0.6);
-  --chart-top: #6f5a98;
-  --chart-bottom: #b99ad4;
-  --chart-active: #3a3466;
-  --sheet-tint: oklch(0.95 0.025 300);
-  --sheet-glow: oklch(0.55 0.12 300 / 0.35);
-  --grain-opacity: 0.04;
-}
-:root {
-  --glass-fill-1: rgba(255, 255, 255, 0.16);
-  --glass-fill-2: rgba(255, 255, 255, 0.07);
-  --glass-edge: rgba(255, 255, 255, 0.14);
-  --glass-highlight: rgba(255, 255, 255, 0.32);
-}
-
-/* Header background: base on the element, blobs in ::before (oversized so they
-   spill past the edges; animated by transform only, so the gradients never
-   repaint), grain in ::after. background-color is the fallback if a browser
-   can't parse the oklch gradients. */
-.mesh {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background-color: var(--mesh-top);
-  background-image: var(--mesh-base);
-}
-.mesh::before,
-.mesh::after {
-  content: '';
-  position: absolute;
-  pointer-events: none;
-  z-index: -1;
-}
-.mesh::before {
-  inset: -10%;
-  background-image: var(--mesh-layers);
-  will-change: transform;
-  animation: mesh-drift 26s ease-in-out infinite alternate;
-}
-.mesh::after {
-  inset: 0;
-  opacity: var(--grain-opacity);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.15' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.6 -.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 140px 140px;
-}
-@keyframes mesh-drift {
-  0%   { transform: translate3d(0, 0, 0) scale(1); }
-  50%  { transform: translate3d(4%, -2%, 0) scale(1.04); }
-  100% { transform: translate3d(-2.5%, 1.5%, 0) scale(1.02); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .mesh::before { animation: none; }
-}
-
-/* Glass on the header. No backdrop-filter on purpose: these sit in a scroll
-   container, and blurring a smooth gradient is visually a no-op anyway —
-   the read comes from the fill gradient and the lit top edge. */
-.glass {
-  background: linear-gradient(180deg, var(--glass-fill-1), var(--glass-fill-2));
-  border: 1px solid var(--glass-edge);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 8px 20px -12px rgba(4, 6, 20, 0.6);
-}
-
-/* The sheet under the header picks up the theme tint at its top edge. */
-.sheet-flow {
-  background-image: linear-gradient(in oklch 180deg, var(--sheet-tint) 0px, rgb(var(--card) / 0) 140px);
-  box-shadow: 0 -14px 36px -14px var(--sheet-glow), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-}
-
-/* «+» in the bottom nav follows the theme. */
-.fab {
-  background-color: var(--mesh-top);
-  background-image: var(--fab-bg);
-  box-shadow: var(--fab-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-}
-
-/* iOS standalone needs an absolute frame to paint below its shorter viewport.
-   A fixed frame is clipped there even when given the full screen height. */
+/* ─── iOS standalone frame ─── */
 .app-frame {
   position: fixed;
   inset: 0;
@@ -580,7 +663,36 @@ input, button, select, textarea {
     height: var(--app-h, 100%);
   }
   html.standalone {
-    /* The exposed iOS canvas follows the active header theme. */
-    background: var(--mesh-top);
+    background: var(--qg-base);
   }
+}
+
+.qg-total [data-count]::before { content: attr(data-count); }
+.qg-total [data-count] + span { opacity: 0; }
+
+@media (pointer: coarse) {
+  html { touch-action: pan-x pan-y; }
+  input, textarea, select { font-size: max(16px, 1em); }
+}
+
+@keyframes qg-rise {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes qg-reveal {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-chart="waiting"] .qg-bar { transform: scaleY(0); }
+  [data-chart="visible"] .qg-bar {
+    animation: qg-rise 420ms cubic-bezier(.2,.8,.25,1) var(--delay, 0ms) backwards;
+  }
+  .qg-bar { transform-origin: center bottom; }
+  .qg-heatmap { animation: qg-reveal 260ms ease-out backwards; }
+}
+
+[data-compact="true"] .qg-tx-row {
+  padding-block: 4px;
+  min-height: 44px;
 }

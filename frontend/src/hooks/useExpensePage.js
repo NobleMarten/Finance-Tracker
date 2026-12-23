@@ -66,8 +66,11 @@ export function useExpensePage(filter, revision) {
   }, [key, activeKey])
 
   useEffect(() => {
-    fetchPage()
+    // StrictMode immediately disposes its first effect before the microtask runs.
+    let active = true
+    queueMicrotask(() => { if (active) fetchPage() })
     return () => {
+      active = false
       request.current?.abort()
       request.current = null
     }

@@ -41,14 +41,14 @@ test('full total precedes slow history and survives tab changes', async ({ page 
 test('mobile keypad and calendar keep focus out of amount', async ({ page, isMobile }) => {
   test.skip(!isMobile)
   await page.goto('/')
-  await nav(page, 'Добавить расход').tap()
+  await page.getByRole('button', { name: 'Добавить расход', exact: true }).tap()
   const form = page.getByRole('dialog', { name: 'Новый расход' })
   const amount = form.getByLabel('Сумма в рублях')
   await expect(form).toBeVisible()
   await expect(amount).not.toBeFocused()
   await form.getByRole('button', { name: '3', exact: true }).tap()
   await expect(amount).toHaveValue('3')
-  const description = form.getByLabel('Описание')
+  const description = form.getByRole('textbox', { name: 'Описание', exact: true })
   const positions = () => form.evaluate(el => [
     el, ...el.querySelectorAll('input'),
   ].map(node => node.getBoundingClientRect().top))
@@ -75,7 +75,7 @@ test('mobile keypad and calendar keep focus out of amount', async ({ page, isMob
   await date.tap()
   await page.getByRole('button', { name: '15', exact: true }).tap()
   await expect(date).toBeFocused()
-  await form.getByRole('button', { name: 'Добавить', exact: true }).tap()
+  await form.getByRole('button', { name: 'Добавить расход', exact: true }).tap()
   await expect(form).toBeHidden()
   await nav(page, 'История').tap()
   await expect(nav(page, 'История')).toHaveAttribute('aria-current', 'page')
@@ -124,7 +124,7 @@ test('20 single taps switch tabs during loading, modal blocks background', async
     const box = await nav(page, label).boundingBox()
     points[label] = [box.x + box.width / 2, box.y + box.height / 2]
   }
-  await nav(page, 'Добавить расход').tap()
+  await page.getByRole('button', { name: 'Добавить расход', exact: true }).tap()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('nav'), points.История)).toBe(false)
@@ -183,7 +183,8 @@ test('week spanning two years waits for December independently of January and FX
   })
   await page.goto('/')
   await expect(total(page)).toHaveText(/^5\s?₽$/)
-  await page.getByRole('tab', { name: 'Неделя' }).click()
+  await page.getByRole('button', { name: /Период: Месяц/ }).click()
+  await page.getByRole('option', { name: 'Неделя' }).click()
   await expect(total(page)).toHaveText(/—/)
   release()
   await expect(total(page)).toHaveText(/^13\s?₽$/)
@@ -240,4 +241,38 @@ test('day rollover reloads the summary on resume', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-17T01:00:00+03:00'))
   await page.evaluate(() => window.dispatchEvent(new Event('pageshow')))
   await expect(total(page)).toHaveText(/^17\s?₽$/)
+})
+
+test('keyboard overlays the expense sheet during viewport pan and resize', async ({ page, isMobile }) => {
+  test.skip(!isMobile)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Добавить расход', exact: true }).tap()
+  const form = page.getByRole('dialog', { name: 'Новый расход' })
+  const description = form.getByRole('textbox', { name: 'Описание', exact: true })
+  await description.waitFor()
+  await form.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)))
+  const positions = () => form.evaluate(el => [el, ...el.querySelectorAll('input')].map(node =>
+    Math.round(node.getBoundingClientRect().top - visualViewport.offsetTop)))
+  const before = await positions()
+  await description.tap()
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'offsetTop', { configurable: true, value: 80 })
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value: innerHeight - 315 })
+    visualViewport.dispatchEvent(new Event('resize'))
+    visualViewport.dispatchEvent(new Event('scroll'))
+  })
+  expect(await positions()).toEqual(before)
+  await page.setViewportSize({ width: 390, height: 529 })
+  await page.evaluate(() => {
+    delete visualViewport.offsetTop
+    delete visualViewport.height
+    visualViewport.dispatchEvent(new Event('resize'))
+  })
+  await expect.poll(positions).toEqual(before)
+  await expect(description).toBeFocused()
+  await description.press('Enter')
+  expect(await positions()).toEqual(before)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(positions).toEqual(before)
+  await expect(form.getByRole('button', { name: '3', exact: true })).toBeVisible()
 })
