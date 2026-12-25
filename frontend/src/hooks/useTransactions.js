@@ -6,7 +6,7 @@ import { toSpentAt, toSpentAtKeepingTime, todayInput } from '../utils/date'
 // Store rows and their continuation together; the old unpaginated cache cannot
 // tell us where to resume. Never reuse it as a complete history.
 const CACHE_KEY = 'transactions-pages-v1'
-const PAGE_SIZE = 20
+const PAGE_SIZE = 50
 const normalize = (t) => {
   const title = t.title ?? t.description ?? ''
   return {

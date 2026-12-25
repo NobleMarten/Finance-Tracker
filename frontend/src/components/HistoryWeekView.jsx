@@ -396,15 +396,13 @@ function RemoteSelectedDayRows({ day, dayFrom, dayTo, summaryRevision, onEdit, o
         onEdit={onEdit}
         onAddExpense={onAddExpense}
       />
-      {remote.hasMore && (
-        <TransactionPagination
-          ready={remote.loaded}
-          hasMore={remote.hasMore}
-          loadingMore={remote.loadingMore}
-          error={remote.error}
-          onLoadMore={remote.loadMore}
-        />
-      )}
+      <TransactionPagination
+        ready={remote.loaded}
+        hasMore={remote.hasMore}
+        loadingMore={remote.loadingMore}
+        error={remote.error}
+        onLoadMore={remote.loadMore}
+      />
     </>
   )
 }

@@ -75,6 +75,21 @@ git diff --check
 - Следующий шаг и исполнитель —
 ```
 
+#### 2026-12-25 · Gemini · Автоподгрузка (Infinite Scroll) и прямая выборка периодов в Истории
+- Статус — проверено и закоммичено в `feat/infinite-scroll-history` (от `origin/main` / `f5fdcea`)
+- Цель и критерий готовности — убрать необходимость вручную нажимать «Показать ещё» при просмотре трат: подключить `IntersectionObserver` с предзагрузкой за 280 px до конца списка, защитой от бесконечных повторов при ошибке, прямой выборкой старых периодов в `History` через `from`/`to` (`useExpensePage`) и увеличением размера страницы с `20` до `50`.
+- Изменения и файлы — `frontend/src/components/TransactionPagination.jsx`, `frontend/src/components/History.jsx`, `frontend/src/components/HistoryWeekView.jsx`, `frontend/src/hooks/useTransactions.js`, `frontend/src/hooks/useExpensePage.js`, `frontend/e2e/stage9-acceptance.spec.js`, `PROGRESS.md`. Go-бэкенд и макеты `frontend/elyx/QuietGlass/*` не изменялись.
+- Команды и результаты —
+  - `node --test src/utils/*.test.js`: 15/15 пройдено.
+  - `npm run lint`: 0 ошибок, 0 предупреждений.
+  - `npm run build`: успешно (`index-*.js` 146.81 кБ gzip, PWA 68 записей).
+  - `npm run elyx:check` + `elyx diagnostics`: `Finance` 5/5, `Screens` 3/3, 0 ошибок/предупреждений.
+  - `impeccable/detect.mjs`: `[]` (0 предупреждений).
+  - Playwright: полный прогон 8 файлов + повторный прогон `stage9-acceptance.spec.js` (12/12) — **97 пройдено, 0 падений, 3 пропуска** (мобильные тесты на `desktop-1440`; все 3 пройдены в `mobile-390`).
+  - `git diff --check`: чисто.
+- Что осталось, риски или блокер — серверный подстрочный поиск `q` и Go-задачи остаются на Кирилле в Mentor Mode. Push/PR не выполнялись.
+- Следующий шаг и исполнитель — Кирилл проверяет автоподгрузку и при необходимости просит запушить `feat/infinite-scroll-history`; параллельно продолжаем Mentor Mode по Go/PostgreSQL.
+
 #### 2026-12-24 · Gemini · Полировка блока А (пункты 1, 2 и 4)
 - Статус — проверено и закоммичено
 - Цель и критерий готовности — зафиксировать предыдущий этап отдельным коммитом (`d9a35aa`) и выполнить пункты А.1 (убрать технический счётчик пагинации при полном списке), А.2 (умные чипы-подсказки названий в «Новый расход» из реальных операций без вызова клавиатуры iOS) и А.4 (безопасная отмена `Отменить` в тосте удаления с восстановлением исходного `spent_at`).
