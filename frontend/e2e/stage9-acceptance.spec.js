@@ -377,10 +377,11 @@ test('stage 9.3: charts and year heatmap work via mouse, touch and keyboard', as
   await expect(weekButtons.first()).toBeFocused()
 })
 
-test('block A.1: quiet pagination hides row count when complete and shows Показать ещё only when hasMore', async ({ page }) => {
+test('block A.1 & infinite scroll: auto-loads next cursor on scroll, jumps to older month, pauses on error', async ({ page }) => {
+  // 1. Complete list renders zero technical row count and zero pagination footer.
   await navBtn(page, 'История').click()
   await expect(page.getByText(/Загружено трат/)).toHaveCount(0)
-  await expect(btn(page, 'Показать ещё')).toHaveCount(0)
+  await expect(page.locator('[data-pagination-sentinel]')).toHaveCount(0)
 
   await navBtn(page, 'Статистика').click()
   await btn(page, 'Показать: крупные траты').first().click()
@@ -389,15 +390,74 @@ test('block A.1: quiet pagination hides row count when complete and shows Пок
   await expect(drill.getByText(/Загружено трат/)).toHaveCount(0)
   await page.keyboard.press('Escape')
 
-  await page.route(/\/api\/expenses\?/, route => route.fulfill({
-    json: {
-      items: [{ id: 100, title: 'Кофе', amount: 320, spent_at: '2026-11-16T09:12:00+03:00' }],
-      next_cursor: { id: 100, spent_at: '2026-11-16T09:12:00+03:00' },
-    },
+  // 2. Multi-page November + direct range jump to September + error-loop protection.
+  const novPage1 = Array.from({ length: 25 }, (_, i) => ({
+    id: 300 - i,
+    title: `Операция ${i + 1}`,
+    amount: 200 + i,
+    spent_at: `2026-11-${String(16 - Math.floor(i / 4)).padStart(2, '0')}T${String(18 - (i % 4)).padStart(2, '0')}:00:00+03:00`,
   }))
+  const novCursor = { id: novPage1[novPage1.length - 1].id, spent_at: novPage1[novPage1.length - 1].spent_at }
+  const novPage2 = [{ id: 250, title: 'Страховка авто', amount: 6400, spent_at: '2026-11-03T12:00:00+03:00' }]
+  const sepPage = [{ id: 150, title: 'Билеты в Казань', amount: 8900, spent_at: '2026-09-14T15:00:00+03:00' }]
+
+  let failCursor = true
+  let cursorAttempts = 0
+  let sepRequests = 0
+
+  await page.route(/\/api\/expenses\?/, route => {
+    const params = new URL(route.request().url()).searchParams
+    const from = params.get('from')
+    const cursorId = params.get('cursor_id')
+
+    // Direct range jump to September 2026.
+    if (from && (from.startsWith('2026-08-31') || from.startsWith('2026-09-01'))) {
+      sepRequests += 1
+      return route.fulfill({ json: { items: sepPage, next_cursor: null } })
+    }
+
+    // Cursor page 2 inside November 2026.
+    if (cursorId) {
+      cursorAttempts += 1
+      if (failCursor) {
+        return route.fulfill({ status: 503, json: { error: 'Временная ошибка сети' } })
+      }
+      return route.fulfill({ json: { items: novPage2, next_cursor: null } })
+    }
+
+    // Initial page 1 (global or November range).
+    return route.fulfill({ json: { items: novPage1, next_cursor: novCursor } })
+  })
+
   await page.reload()
   await navBtn(page, 'История').click()
-  await expect(btn(page, 'Показать ещё')).toBeVisible()
+  await btn(page, 'Месяц').click()
+  await expect(page.getByText('Операция 1', { exact: true }).first()).toBeVisible()
+
+  // Scroll sentinel into view -> IntersectionObserver auto-fires once, hits 503, and pauses (no infinite loop).
+  await page.locator('[data-pagination-sentinel]').scrollIntoViewIfNeeded()
+  await expect(btn(page, 'Повторить загрузку')).toBeVisible()
+  await page.waitForTimeout(250)
+  expect(cursorAttempts).toBe(1)
+
+  // Recover network and retry -> loads page 2 and removes sentinel.
+  failCursor = false
+  await btn(page, 'Повторить загрузку').click()
+  await expect(page.getByText('Страховка авто')).toBeVisible()
+  await expect(page.locator('[data-pagination-sentinel]')).toHaveCount(0)
+
+  // Direct jump to September 2026 (2 months back) fetches September directly via from/to.
+  await page.getByRole('button', { name: 'Предыдущий период' }).click()
+  await page.getByRole('button', { name: 'Предыдущий период' }).click()
+  await expect(page.getByText('Билеты в Казань')).toBeVisible()
+  expect(sepRequests).toBeGreaterThanOrEqual(1)
+
+  // Clean multi-page auto-scroll without error: switch back to November and verify auto-load on scroll.
+  await page.getByRole('button', { name: 'Следующий период' }).click()
+  await page.getByRole('button', { name: 'Следующий период' }).click()
+  await expect(page.getByText('Операция 1', { exact: true }).first()).toBeVisible()
+  await page.locator('[data-pagination-sentinel]').scrollIntoViewIfNeeded()
+  await expect(page.getByText('Страховка авто')).toBeVisible()
   await expect(page.getByText(/Загружено трат/)).toHaveCount(0)
 })
 

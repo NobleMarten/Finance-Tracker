@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/api'
 
-/** Independent keyset traversal for a day, a title group or large expenses. */
-export function useExpensePage(filter, revision) {
+/** Independent keyset traversal for a day, period, title group or large expenses. */
+export function useExpensePage(filter, revision, limit = 50) {
   const key = JSON.stringify(filter)
   const [page, setPage] = useState(null)
   const currentPage = useRef(null)
   const request = useRef(null)
-  const activeKey = `${key}:${revision}`
+  const activeKey = `${key}:${limit}:${revision}`
 
   const fetchPage = useCallback(async (append = false) => {
     if (append && request.current) return
@@ -27,7 +27,7 @@ export function useExpensePage(filter, revision) {
     setPage(pending)
     try {
       const result = await api.getTransactions({
-        ...JSON.parse(key), limit: 20, cursor: current?.nextCursor, signal: controller.signal,
+        ...JSON.parse(key), limit, cursor: current?.nextCursor, signal: controller.signal,
       })
       if (controller.signal.aborted) return
       if (!result || typeof result !== 'object') throw new Error('Сервер вернул некорректный список трат')
@@ -63,7 +63,7 @@ export function useExpensePage(filter, revision) {
     } finally {
       if (request.current === controller) request.current = null
     }
-  }, [key, activeKey])
+  }, [key, limit, activeKey])
 
   useEffect(() => {
     // StrictMode immediately disposes its first effect before the microtask runs.

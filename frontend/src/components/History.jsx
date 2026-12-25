@@ -9,6 +9,7 @@ import { toDateInput, dayHeading } from '../utils/date'
 import { useSwipeNav } from '../hooks/useSwipeNav'
 import { useDisplay } from '../context/DisplayContext'
 import { useReport } from '../hooks/useReports'
+import { useExpensePage } from '../hooks/useExpensePage'
 import MoneyAmount from './MoneyAmount'
 import AnimatedTotal from './AnimatedTotal'
 import TxRow, { CategoryTile } from './TxRow'
@@ -183,6 +184,7 @@ export default function History({
   const listData = useHistoryData(transactions, seg, offset, nextCursor?.spent_at, pagination.ready)
   const from = listData.range.start.toISOString()
   const to = new Date(listData.range.end.getTime() + 1).toISOString()
+  const needsRemotePeriod = seg !== 1 && pagination.ready && Boolean(nextCursor) && new Date(nextCursor.spent_at) >= listData.range.start
   const previousFrom = getRange(seg, offset + 1).start.toISOString()
   const weekStart = mondayOfWeek(listData.range.start)
   const weekTo = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 7).toISOString()
@@ -362,18 +364,26 @@ export default function History({
                 </div>
 
                 <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-                  {showSkeleton ? (
+                  {needsRemotePeriod ? (
+                    <RemotePeriodGroups
+                      seg={seg}
+                      from={from}
+                      to={to}
+                      periodTotal={data.total}
+                      summaryRevision={summaryRevision}
+                      desktop
+                      onAdd={onAdd}
+                      onEdit={onEdit}
+                      onDelete={onDelete}
+                    />
+                  ) : showSkeleton ? (
                     <ListSkeleton />
                   ) : data.filtered.length === 0 ? (
-                    data.complete ? <EmptyState seg={seg} onAdd={onAdd} desktop /> : (
-                      <p className="py-8 text-center text-[14px] text-[var(--qg-quiet)]">
-                        В загруженной части истории трат за этот период нет.
-                      </p>
-                    )
+                    <EmptyState seg={seg} onAdd={onAdd} desktop />
                   ) : (
                     data.groups.map((g, gi) => (
                       <div key={g.key} className="px-3">
-                        <Group group={g} partial={!data.complete} periodTotal={data.total} index={gi} desktop>
+                        <Group group={g} partial={false} periodTotal={data.total} index={gi} desktop>
                           {g.items.map((t) => (
                             <DesktopRow
                               key={t.id}
@@ -387,12 +397,6 @@ export default function History({
                       </div>
                     ))
                   )}
-                  <TransactionPagination
-                    {...pagination}
-                    note={data.complete
-                      ? 'Можно загрузить более ранние периоды.'
-                      : 'Список трат за период загружен частично. Итог считается по всему периоду.'}
-                  />
                 </div>
               </section>
             </div>
@@ -466,17 +470,24 @@ export default function History({
                 swipe={swipe}
               />
 
-              {showSkeleton ? (
+              {needsRemotePeriod ? (
+                <RemotePeriodGroups
+                  seg={seg}
+                  from={from}
+                  to={to}
+                  periodTotal={data.total}
+                  summaryRevision={summaryRevision}
+                  onAdd={onAdd}
+                  onEdit={onEdit}
+                  onDelete={onDelete}
+                />
+              ) : showSkeleton ? (
                 <ListSkeleton />
               ) : data.filtered.length === 0 ? (
-                data.complete ? <EmptyState seg={seg} onAdd={onAdd} /> : (
-                  <p className="py-8 text-center text-[14px] text-[var(--qg-quiet)]">
-                    В загруженной части истории трат за этот период нет.
-                  </p>
-                )
+                <EmptyState seg={seg} onAdd={onAdd} />
               ) : (
                 data.groups.map((g, gi) => (
-                  <Group key={g.key} group={g} partial={!data.complete} periodTotal={data.total} index={gi}>
+                  <Group key={g.key} group={g} partial={false} periodTotal={data.total} index={gi}>
                     {g.items.map((t, i) => (
                       <TxRow
                         key={t.id}
@@ -489,13 +500,6 @@ export default function History({
                   </Group>
                 ))
               )}
-
-              <TransactionPagination
-                {...pagination}
-                note={data.complete
-                  ? 'Можно загрузить более ранние периоды.'
-                  : 'Список трат за период загружен частично. Итог считается по всему периоду.'}
-              />
             </div>
           )}
         </div>
@@ -512,6 +516,76 @@ export default function History({
 }
 
 /* ────────────────────────── shared pieces ────────────────────────── */
+
+/**
+ * Direct range-scoped keyset loader for periods whose rows are not fully covered
+ * by the initial in-memory global page (e.g. jumping to an older month or viewing
+ * a period with >50 expenses). Streams subsequent pages via IntersectionObserver.
+ */
+function RemotePeriodGroups({
+  seg, from, to, periodTotal, summaryRevision, desktop = false, onAdd, onEdit, onDelete,
+}) {
+  const page = useExpensePage({ from, to }, summaryRevision, 50)
+  const groups = useMemo(() => groupItems(seg, page.items), [seg, page.items])
+
+  if (page.loading && !page.loaded) return <ListSkeleton />
+  if (page.error && !page.loaded) {
+    return (
+      <div className="qg-glass-card flex flex-col items-center gap-3 px-5 py-8 text-center">
+        <p role="alert" className="text-[13px] text-[var(--danger)]">{page.error}</p>
+        <button
+          type="button"
+          onClick={page.retry}
+          className="rounded-full border border-white/[0.12] bg-white/[0.06] px-4 py-2 text-[13px] font-semibold text-[var(--qg-primary)] transition-colors hover:bg-white/[0.1]"
+        >
+          Повторить
+        </button>
+      </div>
+    )
+  }
+  if (page.items.length === 0) return <EmptyState seg={seg} onAdd={onAdd} desktop={desktop} />
+
+  return (
+    <>
+      {groups.map((g, gi) => (
+        desktop ? (
+          <div key={g.key} className="px-3">
+            <Group group={g} partial={page.hasMore} periodTotal={periodTotal} index={gi} desktop>
+              {g.items.map((t) => (
+                <DesktopRow
+                  key={t.id}
+                  t={t}
+                  seg={seg}
+                  onEdit={() => onEdit?.(t)}
+                  onDelete={() => onDelete?.(t.id)}
+                />
+              ))}
+            </Group>
+          </div>
+        ) : (
+          <Group key={g.key} group={g} partial={page.hasMore} periodTotal={periodTotal} index={gi}>
+            {g.items.map((t, i) => (
+              <TxRow
+                key={t.id}
+                t={t}
+                meta={rowMeta(t, seg)}
+                divider={i > 0}
+                onClick={() => onEdit?.(t)}
+              />
+            ))}
+          </Group>
+        )
+      ))}
+      <TransactionPagination
+        ready={page.loaded}
+        hasMore={page.hasMore}
+        loadingMore={page.loadingMore}
+        error={page.error}
+        onLoadMore={page.loadMore}
+      />
+    </>
+  )
+}
 
 function Segments({ seg, onSeg, desktop = false }) {
   return (
