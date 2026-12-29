@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { validBudget } from '../utils/budgetPace'
 
 const KEY = 'ft_preferences'
 export const ACTIONS = {
@@ -7,7 +8,7 @@ export const ACTIONS = {
 }
 const defaults = {
   actions: ['add', 'yesterday', 'repeat', 'search'],
-  period: 'month', recent: null, compact: false, animate: true, haptics: true,
+  period: 'month', recent: null, monthlyBudget: null, compact: false, animate: true, haptics: true,
 }
 
 function read() {
@@ -19,6 +20,7 @@ function read() {
     }
     if (['month', 'week', 'day'].includes(saved?.period)) result.period = saved.period
     if ([3, 5, 8, 10].includes(saved?.recent)) result.recent = saved.recent
+    if (validBudget(saved?.monthlyBudget)) result.monthlyBudget = saved.monthlyBudget
     const list = saved?.actions
     if (Array.isArray(list) && list.length === 4 && new Set(list).size === 4 &&
         list.includes('add') && list.every(id => typeof id === 'string' && Object.hasOwn(ACTIONS, id))) {

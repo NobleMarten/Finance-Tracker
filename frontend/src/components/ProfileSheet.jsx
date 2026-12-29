@@ -1,10 +1,10 @@
-import { KeyRound, LogOut, ChevronRight, RefreshCw, X } from 'lucide-react'
+import { Download, KeyRound, LogOut, ChevronRight, RefreshCw, X } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { useIsDesktop } from '@/hooks/useMediaQuery'
 import ResponsiveSheet from './ResponsiveSheet'
 
 /** Profile: account summary, manual refresh, API tokens, sign out. */
-export default function ProfileSheet({ open, onOpenChange, onOpenTokens, onRefresh }) {
+export default function ProfileSheet({ open, onOpenChange, onOpenTokens, onRefresh, onExport, exporting }) {
   const { user, logout } = useAuth()
   const isDesktop = useIsDesktop()
   const email = user?.email ?? ''
@@ -56,6 +56,13 @@ export default function ProfileSheet({ open, onOpenChange, onOpenTokens, onRefre
             </>
           )}
           <Row
+            icon={<Download className="h-[18px] w-[18px]" />}
+            label={exporting ? 'Готовим CSV…' : 'Скачать CSV'}
+            busy={exporting}
+            onClick={onExport}
+          />
+          <div className="mx-4 h-px" style={{ background: 'var(--qg-divider)' }} />
+          <Row
             icon={<KeyRound className="h-[18px] w-[18px]" />}
             label="API-токены"
             onClick={() => { onOpenChange(false); onOpenTokens?.() }}
@@ -73,10 +80,12 @@ export default function ProfileSheet({ open, onOpenChange, onOpenTokens, onRefre
   )
 }
 
-function Row({ icon, label, onClick, danger = false }) {
+function Row({ icon, label, onClick, busy, danger = false }) {
   return (
     <button
       type="button"
+      disabled={busy}
+      aria-busy={busy}
       onClick={onClick}
       className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-white/[0.05] active:bg-white/[0.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--qg-accent)]"
     >

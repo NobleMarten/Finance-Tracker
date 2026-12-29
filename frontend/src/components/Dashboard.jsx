@@ -9,6 +9,7 @@ import { useReport } from '../hooks/useReports'
 import { useDisplay } from '../context/DisplayContext'
 import PullToRefresh from './PullToRefresh'
 import MoneyAmount from './MoneyAmount'
+import BudgetPaceCard from './BudgetPaceCard'
 import AnimatedTotal from './AnimatedTotal'
 import TxRow, { CategoryTile } from './TxRow'
 import { repeatPick } from '../utils/repeatPick'
@@ -279,7 +280,7 @@ export default function Dashboard({
           <div className="truncate text-center text-[17px] font-semibold tracking-[-0.01em] text-[#e5def0]">
             {headerDate(now)}
           </div>
-          <button type="button" aria-label="Настройки" onClick={onOpenSettings}
+          <button type="button" aria-label="Настройки" onClick={() => onOpenSettings('general')}
             className="qg-profile-btn flex h-11 w-11 items-center justify-center rounded-full text-[var(--qg-primary)] transition-transform active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]">
             <Settings size={22} strokeWidth={1.9} />
           </button>
@@ -535,6 +536,11 @@ export default function Dashboard({
     </div>
   )
 
+  const paceCard = current.data && (
+    <BudgetPaceCard spentRub={current.data.currentmonth} now={now} onSettings={() => onOpenSettings('budget')}
+      className={desktop ? '' : 'mx-[19px] mt-5 shrink-0'} />
+  )
+
   if (desktop) {
     return (
       <div className="mx-auto w-full max-w-5xl px-6 pb-16 pt-8">
@@ -550,6 +556,7 @@ export default function Dashboard({
             </section>
           </div>
           <aside className="flex min-w-0 flex-col gap-5">
+            {paceCard}
             <section className="qg-glass-card px-5 pb-3 pt-4">
               <div className="mb-2 flex items-baseline justify-between gap-2">
                 <h2 className="text-[17px] font-bold tracking-tight text-[var(--qg-primary)]">На этой неделе</h2>
@@ -576,7 +583,7 @@ export default function Dashboard({
     <PullToRefresh onRefresh={onRefresh} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       {heroBlock}
 
-      {/* Recent operations card immediately below quick actions (no sparkline/widgets on mobile) */}
+      {paceCard}
       <section className="mt-[24px] px-[19px]">
         <div className="qg-glass-card px-4 pb-2 pt-[14px]">
           <RecentHeader onAll={() => onNavigate?.(1)} />

@@ -1,9 +1,10 @@
 import { useChartEntrance } from '../hooks/useChartEntrance'
 import { haptic } from '../lib/haptics'
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, Search, Trash2, X } from 'lucide-react'
+import { memo, useState, useCallback, useEffect, useMemo, useRef } from 'react'
+import { CalendarDays, ChevronLeft, ChevronRight, ListChecks, Plus, Search, Trash2, X } from 'lucide-react'
 import { fmtTime, titleOf } from '../utils/format'
 import { formatDisplayText } from '../utils/currency'
+import { categoryTotals, getCategoryMeta } from '../utils/categoryIcon'
 import { plural } from '../utils/plural'
 import { toDateInput, dayHeading } from '../utils/date'
 import { useSwipeNav } from '../hooks/useSwipeNav'
@@ -12,7 +13,7 @@ import { useReport } from '../hooks/useReports'
 import { useExpensePage } from '../hooks/useExpensePage'
 import MoneyAmount from './MoneyAmount'
 import AnimatedTotal from './AnimatedTotal'
-import TxRow, { CategoryTile } from './TxRow'
+import TxRow, { CategoryTile, ExpenseTile } from './TxRow'
 import HistoryWeekView, { mondayOfWeek } from './HistoryWeekView'
 import TransactionPagination from './TransactionPagination'
 import PullToRefresh from './PullToRefresh'
@@ -136,7 +137,7 @@ function buildWeek(daily, dayStart) {
 function useHistoryData(transactions, seg, offset, boundary, ready) {
   return useMemo(() => {
     const range = getRange(seg, offset)
-    if (seg === 1) return { range, filtered: [], groups: [] }
+    if (seg === 1) return { range, filtered: [] }
     const filtered = transactions.filter(t => inRange(t, range)).sort((a, b) => b.ts - a.ts)
     const prevRange = getRange(seg, offset + 1)
     const complete = ready && (!boundary || new Date(boundary) < range.start)
@@ -146,7 +147,6 @@ function useHistoryData(transactions, seg, offset, boundary, ready) {
       complete,
       filtered,
       deltaLabel: prevRange.vs,
-      groups: groupItems(seg, filtered),
     }
   }, [transactions, seg, offset, boundary, ready])
 }
@@ -162,14 +162,30 @@ export default function History({
   const [query, setQuery] = useState('')
   const searchInputRef = useRef(null)
   const handledSeq = useRef(0)
+  const selectButton = useRef(null)
+  const [category, setCategory] = useState(null)
+  // null means normal editing, an empty Set means selection with no rows checked.
+  const [selection, setSelection] = useState(null)
+  const selectMode = selection !== null
+
+  const resetList = useCallback(() => {
+    setCategory(null)
+    setSelection(null)
+  }, [])
+
+  const finishSelection = useCallback(() => {
+    setSelection(null)
+    selectButton.current?.focus({ preventScroll: true })
+  }, [])
 
   useEffect(() => {
     if (searchFocusSeq > 0 && searchFocusSeq !== handledSeq.current) {
       handledSeq.current = searchFocusSeq
+      resetList()
       setSearchOpen(true)
       requestAnimationFrame(() => searchInputRef.current?.focus({ preventScroll: true }))
     }
-  }, [searchFocusSeq])
+  }, [searchFocusSeq, resetList])
 
   const trimmedQuery = query.trim().toLowerCase()
   const searching = trimmedQuery.length > 0
@@ -212,9 +228,15 @@ export default function History({
   }
 
   const setOffset = useCallback((next) => {
-    onViewChange(v => ({ ...v, offset: typeof next === 'function' ? next(v.offset) : next }))
-  }, [onViewChange])
-  const handleSeg = (i) => onViewChange({ seg: i, offset: 0 })
+    const value = typeof next === 'function' ? next(offset) : next
+    if (value === offset) return
+    resetList()
+    onViewChange({ seg, offset: value })
+  }, [onViewChange, offset, seg, resetList])
+  const handleSeg = (i) => {
+    if (i !== seg || offset !== 0) resetList()
+    onViewChange({ seg: i, offset: 0 })
+  }
 
   const onAdd = seg === 0 && onAddExpense ? () => onAddExpense(toDateInput(data.range.start)) : null
 
@@ -224,15 +246,17 @@ export default function History({
   })
 
   useEffect(() => {
-    if (!desktop) return
+    if (!desktop && !selectMode) return
     const onKey = (e) => {
       if (e.defaultPrevented || e.target.closest?.('input, textarea, select, [role=dialog], [contenteditable=true]')) return
+      if (selectMode && e.key === 'Escape') finishSelection()
+      if (!desktop) return
       if (e.key === 'ArrowLeft') setOffset(o => o + 1)
       else if (e.key === 'ArrowRight') setOffset(o => Math.max(0, o - 1))
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [desktop, setOffset])
+  }, [desktop, setOffset, selectMode, finishSelection])
 
   const showSkeleton = loading && transactions.length === 0
 
@@ -241,6 +265,7 @@ export default function History({
       setQuery('')
       setSearchOpen(false)
     } else {
+      resetList()
       setSearchOpen(true)
       requestAnimationFrame(() => searchInputRef.current?.focus({ preventScroll: true }))
     }
@@ -253,6 +278,7 @@ export default function History({
         ref={searchInputRef}
         type="search"
         value={query}
+        onFocus={resetList}
         onChange={e => setQuery(e.target.value)}
         onKeyDown={e => {
           if (e.key === 'Escape') {
@@ -315,6 +341,26 @@ export default function History({
     </section>
   )
 
+  const selectionToggle = !searching && seg !== 1 && (
+    <button
+      type="button" ref={selectButton}
+      aria-label={selectMode ? 'Завершить выбор' : 'Выбрать операции'}
+      aria-pressed={selectMode}
+      onClick={() => setSelection(selectMode ? null : new Set())}
+      className="qg-profile-btn flex h-11 w-11 items-center justify-center rounded-full text-[var(--qg-primary)] aria-pressed:text-[var(--qg-accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
+    >
+      {selectMode ? <X size={20} /> : <ListChecks size={21} />}
+    </button>
+  )
+
+  const listProps = {
+    seg, desktop, periodTotal: data.total, onAdd, onEdit, onDelete,
+    category, setCategory, selection, setSelection, finishSelection,
+  }
+  const periodList = needsRemotePeriod
+    ? <RemotePeriodGroups {...listProps} from={from} to={to} summaryRevision={summaryRevision} />
+    : showSkeleton ? <ListSkeleton /> : <PeriodGroups {...listProps} items={data.filtered} />
+
   if (desktop) {
     return (
       <div className="flex flex-1 min-h-0 flex-col">
@@ -322,6 +368,7 @@ export default function History({
           <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
             <h1 className="text-[26px] font-extrabold tracking-tight text-[var(--qg-primary)]">История</h1>
             <div className="flex items-center gap-3">
+              {selectionToggle}
               <div className="w-[240px]">{searchBar}</div>
               <Segments seg={seg} onSeg={handleSeg} desktop />
             </div>
@@ -363,40 +410,8 @@ export default function History({
                   <span className="w-8 flex-shrink-0" />
                 </div>
 
-                <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-                  {needsRemotePeriod ? (
-                    <RemotePeriodGroups
-                      seg={seg}
-                      from={from}
-                      to={to}
-                      periodTotal={data.total}
-                      summaryRevision={summaryRevision}
-                      desktop
-                      onAdd={onAdd}
-                      onEdit={onEdit}
-                      onDelete={onDelete}
-                    />
-                  ) : showSkeleton ? (
-                    <ListSkeleton />
-                  ) : data.filtered.length === 0 ? (
-                    <EmptyState seg={seg} onAdd={onAdd} desktop />
-                  ) : (
-                    data.groups.map((g, gi) => (
-                      <div key={g.key} className="px-3">
-                        <Group group={g} partial={false} periodTotal={data.total} index={gi} desktop>
-                          {g.items.map((t) => (
-                            <DesktopRow
-                              key={t.id}
-                              t={t}
-                              seg={seg}
-                              onEdit={() => onEdit?.(t)}
-                              onDelete={() => onDelete?.(t.id)}
-                            />
-                          ))}
-                        </Group>
-                      </div>
-                    ))
-                  )}
+                <div className="min-h-0 flex-1 scroll-pb-20 overflow-y-auto px-3 py-3">
+                  {periodList}
                 </div>
               </section>
             </div>
@@ -407,14 +422,14 @@ export default function History({
   }
 
   return (
-    <PullToRefresh onRefresh={onRefresh} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+    <PullToRefresh onRefresh={onRefresh} className="flex min-h-0 flex-1 flex-col scroll-pb-32 overflow-y-auto">
       <div
         className="flex flex-col px-[19px]"
         style={{ paddingTop: 'calc(env(safe-area-inset-top) + 14px)' }}
       >
         {/* Mobile header: centered ExtraBold title + search toggle on right */}
         <div className="grid grid-cols-[44px_1fr_44px] items-center">
-          <div aria-hidden="true" className="h-[44px] w-[44px]" />
+          {selectionToggle || <div aria-hidden="true" className="h-11 w-11" />}
           <h1 className="text-center text-[21px] font-extrabold tracking-[-0.01em] text-[var(--qg-primary)]">
             История
           </h1>
@@ -470,36 +485,7 @@ export default function History({
                 swipe={swipe}
               />
 
-              {needsRemotePeriod ? (
-                <RemotePeriodGroups
-                  seg={seg}
-                  from={from}
-                  to={to}
-                  periodTotal={data.total}
-                  summaryRevision={summaryRevision}
-                  onAdd={onAdd}
-                  onEdit={onEdit}
-                  onDelete={onDelete}
-                />
-              ) : showSkeleton ? (
-                <ListSkeleton />
-              ) : data.filtered.length === 0 ? (
-                <EmptyState seg={seg} onAdd={onAdd} />
-              ) : (
-                data.groups.map((g, gi) => (
-                  <Group key={g.key} group={g} partial={false} periodTotal={data.total} index={gi}>
-                    {g.items.map((t, i) => (
-                      <TxRow
-                        key={t.id}
-                        t={t}
-                        meta={rowMeta(t, seg)}
-                        divider={i > 0}
-                        onClick={() => onEdit?.(t)}
-                      />
-                    ))}
-                  </Group>
-                ))
-              )}
+              {periodList}
             </div>
           )}
         </div>
@@ -522,11 +508,8 @@ export default function History({
  * by the initial in-memory global page (e.g. jumping to an older month or viewing
  * a period with >50 expenses). Streams subsequent pages via IntersectionObserver.
  */
-function RemotePeriodGroups({
-  seg, from, to, periodTotal, summaryRevision, desktop = false, onAdd, onEdit, onDelete,
-}) {
+function RemotePeriodGroups({ from, to, summaryRevision, ...listProps }) {
   const page = useExpensePage({ from, to }, summaryRevision, 50)
-  const groups = useMemo(() => groupItems(seg, page.items), [seg, page.items])
 
   if (page.loading && !page.loaded) return <ListSkeleton />
   if (page.error && !page.loaded) {
@@ -543,39 +526,8 @@ function RemotePeriodGroups({
       </div>
     )
   }
-  if (page.items.length === 0) return <EmptyState seg={seg} onAdd={onAdd} desktop={desktop} />
-
   return (
-    <>
-      {groups.map((g, gi) => (
-        desktop ? (
-          <div key={g.key} className="px-3">
-            <Group group={g} partial={page.hasMore} periodTotal={periodTotal} index={gi} desktop>
-              {g.items.map((t) => (
-                <DesktopRow
-                  key={t.id}
-                  t={t}
-                  seg={seg}
-                  onEdit={() => onEdit?.(t)}
-                  onDelete={() => onDelete?.(t.id)}
-                />
-              ))}
-            </Group>
-          </div>
-        ) : (
-          <Group key={g.key} group={g} partial={page.hasMore} periodTotal={periodTotal} index={gi}>
-            {g.items.map((t, i) => (
-              <TxRow
-                key={t.id}
-                t={t}
-                meta={rowMeta(t, seg)}
-                divider={i > 0}
-                onClick={() => onEdit?.(t)}
-              />
-            ))}
-          </Group>
-        )
-      ))}
+    <PeriodGroups {...listProps} items={page.items} partial={page.hasMore}>
       <TransactionPagination
         ready={page.loaded}
         hasMore={page.hasMore}
@@ -583,7 +535,103 @@ function RemotePeriodGroups({
         error={page.error}
         onLoadMore={page.loadMore}
       />
+    </PeriodGroups>
+  )
+}
+
+function PeriodGroups({
+  items, seg, desktop, periodTotal, onAdd, onEdit, onDelete, partial, children,
+  category, setCategory, selection, setSelection, finishSelection,
+}) {
+  const categories = useMemo(() => items.length >= 2 ? categoryTotals(items) : [], [items])
+  const showChips = categories.some(cat => cat.key !== 'neutral')
+  const active = showChips && categories.some(cat => cat.key === category) ? category : null
+  const visible = useMemo(() => active
+    ? items.filter(t => getCategoryMeta(t.description).key === active)
+    : items, [items, active])
+  const groups = useMemo(() => groupItems(seg, visible), [seg, visible])
+
+  const toggleRow = useCallback(t => {
+    setSelection(previous => {
+      const next = new Set(previous)
+      if (next.has(t.id)) next.delete(t.id)
+      else next.add(t.id)
+      return next
+    })
+  }, [setSelection])
+
+  return (
+    <>
+      {showChips && <CategoryFilters categories={categories} active={active} onChange={setCategory} partial={partial} />}
+      {!items.length && <EmptyState seg={seg} onAdd={onAdd} desktop={desktop} />}
+      {groups.map(g => (
+        <Group key={g.key} group={g} partial={partial} periodTotal={periodTotal} desktop={desktop}>
+          {g.items.map((t, i) => (
+            <PeriodRow key={t.id} t={t} seg={seg} desktop={desktop} divider={i > 0}
+              selected={selection?.has(t.id)} onClick={selection ? toggleRow : onEdit} onDelete={onDelete} />
+          ))}
+        </Group>
+      ))}
+      {children}
+      {selection && (
+        <SelectionSummaryBar selected={items.filter(t => selection.has(t.id))} visible={visible}
+          selection={selection} setSelection={setSelection} onFinish={finishSelection} />
+      )}
     </>
+  )
+}
+
+// A selection change should not reformat dates and currency for every loaded row.
+const PeriodRow = memo(function PeriodRow({ t, seg, desktop, selected, divider, onClick, onDelete }) {
+  const handleClick = () => onClick?.(t)
+  return desktop
+    ? <DesktopRow t={t} seg={seg} selected={selected} onClick={handleClick} onDelete={() => onDelete?.(t.id)} />
+    : <TxRow t={t} meta={rowMeta(t, seg)} divider={divider} selected={selected} onClick={handleClick} />
+})
+
+function CategoryFilters({ categories, active, onChange, partial }) {
+  const chip = 'flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.045] px-3 text-[13px] font-semibold text-[var(--qg-secondary)] aria-pressed:border-[var(--qg-accent)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--qg-primary)] hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--qg-accent)]'
+  return (
+    <div className="min-w-0 lg:mb-4">
+      {partial && <p className="mb-1.5 text-[12px] text-[var(--qg-quiet)]">По загруженным операциям</p>}
+      <div role="group" aria-label="Категории расходов" className="flex gap-2 overflow-x-auto overscroll-x-contain no-scrollbar pb-1">
+        <button type="button" className={chip} aria-pressed={!active} onClick={() => onChange(null)}>Все</button>
+        {categories.map(cat => (
+          <button key={cat.key} type="button" aria-pressed={active === cat.key} className={cn(chip, 'pl-1.5')}
+            onClick={() => onChange(active === cat.key ? null : cat.key)}>
+            <CategoryTile meta={cat} size={26} rounded={10} iconSize={15} />
+            {cat.label}
+            <MoneyAmount rub={cat.total} className="text-[var(--qg-primary)]" />
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function SelectionSummaryBar({ selected, visible, selection, setSelection, onFinish }) {
+  const count = selected.length
+  const all = visible.length > 0 && visible.every(t => selection.has(t.id))
+  const selectAll = () => {
+    const next = new Set(selection)
+    for (const t of visible) next.add(t.id)
+    setSelection(next)
+  }
+  return (
+    <div role="group" aria-label="Выбранные операции"
+      className="qg-popover sticky bottom-6 z-10 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-2 text-[13px] font-semibold lg:bottom-0 lg:px-4">
+      <div role="status" aria-atomic="true" className="flex grow flex-wrap items-baseline justify-between gap-x-2 px-1 lg:grow-0">
+        <span className="text-[var(--qg-secondary)]">{count} {plural(count, 'трата', 'траты', 'трат')}</span>
+        <MoneyAmount rub={sum(selected)} className="text-[16px] font-bold text-[var(--qg-primary)]" />
+      </div>
+      <div className="flex w-full items-center justify-between gap-1 text-[var(--qg-accent)] lg:w-auto lg:gap-3">
+        <button type="button" disabled={all || !visible.length} onClick={selectAll}
+          className="min-h-10 rounded-xl px-1 disabled:opacity-50">Выбрать все</button>
+        <button type="button" disabled={!count} onClick={() => setSelection(new Set())}
+          className="min-h-10 rounded-xl px-1 disabled:opacity-50">Сбросить</button>
+        <button type="button" onClick={onFinish} className="qg-action-btn min-h-10 rounded-full px-3">Готово</button>
+      </div>
+    </div>
   )
 }
 
@@ -799,7 +847,7 @@ function Group({ group, periodTotal, children, desktop = false, partial = false 
   const share = periodTotal > 0 ? group.total / periodTotal : 0
 
   return (
-    <section className={desktop ? 'mb-5' : ''}>
+    <section className={desktop ? 'mb-5 px-3' : ''}>
       {group.label && (
         <div className="mb-2.5 px-1">
           <div className="flex items-center justify-between gap-3">
@@ -901,20 +949,26 @@ function ListSkeleton() {
   )
 }
 
-function DesktopRow({ t, seg, onEdit, onDelete }) {
+function DesktopRow({ t, seg, onClick, onDelete, selected }) {
   const [armed, setArmed] = useState(false)
   const { currency, rate, hidden } = useDisplay()
 
   useEffect(() => {
+    if (selected !== undefined) {
+      setArmed(false)
+      return
+    }
     if (!armed) return
     const id = setTimeout(() => setArmed(false), 3000)
     return () => clearTimeout(id)
-  }, [armed])
+  }, [armed, selected])
 
   return (
-    <div className="group -mx-3 flex items-center gap-4 rounded-xl px-3 transition-colors hover:bg-white/[0.05]">
-      <button type="button" onClick={onEdit} className="qg-tx-row flex min-w-0 flex-1 items-center gap-4 rounded-lg py-2.5 text-left">
-        <CategoryTile title={t.description} />
+    <div className={cn('group -mx-3 flex items-center gap-4 rounded-xl px-3 transition-colors',
+      selected ? 'bg-[var(--accent-soft)]' : 'hover:bg-white/[0.05]')}>
+      <button type="button" onClick={onClick} aria-pressed={selected}
+        className="qg-tx-row flex min-w-0 flex-1 items-center gap-4 rounded-lg py-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]">
+        <ExpenseTile title={t.description} selected={selected} />
         <span className={cn('min-w-0 flex-1 truncate text-[14px] font-semibold', t.description?.trim() ? 'text-[var(--qg-primary)]' : 'text-[var(--qg-quiet)]')}>
           {titleOf(t)}
         </span>
@@ -927,7 +981,7 @@ function DesktopRow({ t, seg, onEdit, onDelete }) {
           className="w-28 flex-shrink-0 whitespace-nowrap text-right text-[15px] font-semibold text-[var(--qg-primary)]"
         />
       </button>
-      <button
+      {selected !== undefined ? <span className="w-8 shrink-0" /> : <button
         type="button"
         onClick={() => {
           if (armed) onDelete?.()
@@ -941,7 +995,7 @@ function DesktopRow({ t, seg, onEdit, onDelete }) {
         )}
       >
         <Trash2 className="h-4 w-4" strokeWidth={1.9} />
-      </button>
+      </button>}
     </div>
   )
 }

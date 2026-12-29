@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { AlignLeft, X } from 'lucide-react'
 import { fmtShort } from '../utils/format'
 import { MAX_AMOUNT, parseAmount } from '../utils/expenseAmount'
+import { getCategoryMeta } from '../utils/categoryIcon'
+import { CategoryTile } from './TxRow'
 import Numpad from './Numpad'
 import { cn } from '@/lib/utils'
 
@@ -22,6 +24,7 @@ export default function ExpenseForm({
   const [editing, setEditing] = useState(false)
   const errorId = useId()
   const amount = parseAmount(amt)
+  const category = getCategoryMeta(desc)
   const error = amt && amount === null
     ? /^\d+$/.test(amt) && Number(amt) > MAX_AMOUNT
       ? 'Максимум ' + fmtShort(MAX_AMOUNT) + ' ₽'
@@ -117,11 +120,11 @@ export default function ExpenseForm({
           'relative flex items-center rounded-[16px] border border-white/[0.08] bg-white/[0.043] transition-colors focus-within:border-[var(--qg-accent)]/60',
           compact ? 'mt-2 h-11' : 'mt-4 h-[52px]',
         )}>
-          <AlignLeft
-            className="pointer-events-none ml-3.5 h-[20px] w-[20px] shrink-0 text-[var(--qg-secondary)]"
-            strokeWidth={1.9}
-            aria-hidden="true"
-          />
+          <span aria-hidden="true" className="pointer-events-none ml-3.5 grid h-5 w-5 shrink-0 place-content-center text-[var(--qg-secondary)]">
+            {category.key === 'neutral'
+              ? <AlignLeft size={20} strokeWidth={1.9} />
+              : <CategoryTile meta={category} size={30} rounded={10} iconSize={18} />}
+          </span>
           <input
             ref={descriptionRef}
             style={{ caretColor: hideCaret ? 'transparent' : undefined }}
@@ -214,13 +217,16 @@ function useKeyboardOverlay(descriptionRef, desktop) {
     const focus = () => {
       clearTimeout(releaseTimer)
       if (anchor || viewport.scale !== 1) return
-      const top = sheet.offsetTop - viewport.offsetTop
+      // offsetTop rounds fractional CSS pixels. Keep the drawer's exact position
+      // when switching from bottom anchoring to top anchoring on focus.
+      const bounds = sheet.getBoundingClientRect()
+      const top = bounds.top - viewport.offsetTop
       anchor = {
         top, height: viewport.height, width: window.innerWidth,
         fieldBottom: input.getBoundingClientRect().bottom - viewport.offsetTop,
         covered: false,
       }
-      sheet.style.maxHeight = sheet.offsetHeight + 'px'
+      sheet.style.maxHeight = bounds.height + 'px'
       sheet.style.bottom = 'auto'
       sheet.style.top = top + viewport.offsetTop + 'px'
     }

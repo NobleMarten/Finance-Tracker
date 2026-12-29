@@ -1,5 +1,8 @@
 import { usePreference } from './lib/preferences'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { api } from './api/api'
+import { buildExpensesCsv, fetchAllExpensesForExport } from './utils/csvExport'
+import { plural } from './utils/plural'
 import { useTransactions } from './hooks/useTransactions'
 import { useIsDesktop } from './hooks/useMediaQuery'
 import Dashboard from './components/Dashboard'
@@ -46,8 +49,11 @@ export default function App() {
   const [historyView, setHistoryView] = useState({ seg: 0, offset: 0 })
   const [historySearchSeq, setHistorySearchSeq] = useState(0)
   const [tokensOpen, setTokensOpen] = useState(false)
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsSection, setSettingsSection] = useState(null)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const exportRequest = useRef(null)
+  useEffect(() => () => exportRequest.current?.abort(), [])
   const [scrolled, setScrolled] = useState(false)
   const isDesktop = useIsDesktop()
 
@@ -85,6 +91,40 @@ export default function App() {
   const handleManualRefresh = async () => {
     const refreshed = await refresh()
     if (refreshed) showToast('Данные обновлены')
+  }
+
+  const exportExpenses = async () => {
+    if (exportRequest.current) return
+    const controller = new AbortController()
+    exportRequest.current = controller
+    setExporting(true)
+    try {
+      const expenses = await fetchAllExpensesForExport(options =>
+        api.getTransactions({ ...options, signal: controller.signal }))
+      if (controller.signal.aborted) return
+      const count = expenses.length
+      if (!count) {
+        showToast('Пока нет трат для экспорта')
+        return
+      }
+      const file = new Blob([buildExpensesCsv(expenses)], { type: 'text/csv;charset=utf-8' })
+      const link = document.createElement('a')
+      link.download = `finance-tracker-${todayInput()}.csv`
+      link.href = URL.createObjectURL(file)
+      try {
+        link.click()
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+      }
+      showToast(`Экспортировано ${count} ${plural(count, 'трата', 'траты', 'трат')}`)
+    } catch {
+      if (!controller.signal.aborted) showToast({ text: 'Не удалось скачать CSV', tone: 'error' })
+    } finally {
+      exportRequest.current = null
+      setExporting(false)
+      // The profile is a modal portal above the app's toast layer.
+      setProfileOpen(false)
+    }
   }
 
   // Let the profile sheet finish closing before the tokens sheet slides up.
@@ -159,7 +199,7 @@ export default function App() {
           onOpenSearch={openHistorySearch}
           onAdd={openAdd}
           onOpenProfile={() => setProfileOpen(true)}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={setSettingsSection}
           desktop={isDesktop}
         />
       )}
@@ -198,11 +238,14 @@ export default function App() {
 
   const overlays = (
     <>
-      <SettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <SettingsSheet open={settingsSection !== null} showBudget={settingsSection === 'budget'}
+        onOpenChange={open => setSettingsSection(open ? 'general' : null)} />
       <ProfileSheet
         open={profileOpen}
         onOpenChange={setProfileOpen}
         onOpenTokens={openTokens}
+        onExport={exportExpenses}
+        exporting={exporting}
         onRefresh={handleManualRefresh}
       />
       <ResponsiveSheet
@@ -263,7 +306,7 @@ export default function App() {
             onNavigate={navigate}
             onAdd={() => openAdd()}
             onOpenProfile={() => setProfileOpen(true)}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => setSettingsSection('general')}
           />
           <OfflineBanner message={error} onRetry={refresh} desktop />
           <main className="flex flex-1 min-h-0 flex-col">
