@@ -1,4 +1,8 @@
 import { ChevronDown, Vibrate, X, Hash } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { useDisplay } from '../context/DisplayContext'
+import { MAX_AMOUNT, parseAmount } from '../utils/expenseAmount'
+import { fmtShort } from '../utils/format'
 import { useIsDesktop } from '../hooks/useMediaQuery'
 import { usePrefersReducedMotion } from '../hooks/useReducedMotion'
 import { ACTIONS, chooseAction, setPreference, usePreference } from '../lib/preferences'
@@ -40,7 +44,69 @@ function Toggle({ icon: Icon, label, checked, field, note, disabled }) {
   )
 }
 
-function Options() {
+function BudgetSetting({ value, showBudget }) {
+  const { hidden } = useDisplay()
+  const section = useRef(null)
+  useEffect(() => {
+    if (!showBudget) return
+    // Reveal the controls without summoning the phone's numeric keyboard.
+    const frame = requestAnimationFrame(() => {
+      section.current?.focus({ preventScroll: true })
+      section.current?.scrollIntoView({ block: 'center' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [showBudget])
+  const [draft, setDraft] = useState(null)
+  const errorId = useId()
+  const invalid = Boolean(draft && !parseAmount(draft))
+  const choose = next => {
+    setDraft(null)
+    setPreference('monthlyBudget', next)
+    haptic()
+  }
+  return (
+    <div ref={section} tabIndex={-1} className="mt-4 rounded-2xl focus-visible:outline-[var(--qg-accent)]">
+      <label className="block text-[13px] font-semibold text-[var(--qg-secondary)]">
+        Ориентир на месяц
+        <span className="mt-2 flex items-center rounded-2xl border border-white/10 bg-white/[0.035] px-3.5 focus-within:border-[var(--qg-accent)]">
+          <input
+            type="text" inputMode="numeric" autoComplete="off" data-vaul-no-drag=""
+            aria-label="Ориентир на месяц в рублях" placeholder="Не задан"
+            aria-invalid={invalid} aria-describedby={invalid ? errorId : undefined}
+            className="h-11 min-w-0 flex-1 bg-transparent text-[16px] tabular-nums text-[var(--qg-primary)] outline-none placeholder:text-[var(--qg-quiet)]"
+            value={draft ?? (value ? hidden ? '••••' : fmtShort(value) : '')}
+            onFocus={() => setDraft(value ? String(value) : '')}
+            onBlur={() => setDraft(null)}
+            onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }}
+            onChange={event => {
+              const text = event.target.value.replace(/[ \u00a0\u202f]/g, '')
+              setDraft(text)
+              const amount = parseAmount(text)
+              if (!text || amount) setPreference('monthlyBudget', amount)
+            }}
+          />
+          <span aria-hidden="true">RUB</span>
+        </span>
+      </label>
+      {invalid && <p id={errorId} role="alert" className="mt-1 text-[12px] text-[var(--danger)]">
+        Введите целое число от 1 до {fmtShort(MAX_AMOUNT)}
+      </p>}
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {[30000, 50000, 80000].map(amount => (
+          <button key={amount} type="button" aria-pressed={!hidden && value === amount}
+            onClick={() => choose(amount)}
+            className="min-h-10 flex-1 whitespace-nowrap rounded-xl bg-white/[0.06] px-2 text-[12px] font-semibold tabular-nums text-[var(--qg-secondary)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--qg-accent)]">
+            {fmtShort(amount)}
+          </button>
+        ))}
+        {value && <button type="button" onClick={() => choose(null)}
+          className="min-h-10 rounded-xl px-1 text-[12px] font-semibold text-[var(--qg-accent)]">Сбросить</button>}
+      </div>
+    </div>
+  )
+}
+
+function Options({ showBudget }) {
   const prefs = usePreference()
   const desktop = useIsDesktop()
   const reduced = usePrefersReducedMotion()
@@ -57,6 +123,7 @@ function Options() {
           disabled={!canVibrate} note={!canVibrate ? 'Браузер не поддерживает вибрацию кнопок' : null} />
       </div>
       <h3 className="mt-6 text-[17px] font-bold">Главный экран</h3>
+      <BudgetSetting value={prefs.monthlyBudget} showBudget={showBudget} />
       <Choices field="period" label="Период по умолчанию" value={prefs.period}
         options={[['day', 'Сегодня'], ['week', 'Неделя'], ['month', 'Месяц']]} />
       <Choices field="recent" label="Последние операции" value={prefs.recent ?? (desktop ? 10 : 8)}
@@ -86,7 +153,7 @@ function Options() {
   )
 }
 
-export default function SettingsSheet({ open, onOpenChange }) {
+export default function SettingsSheet({ open, onOpenChange, showBudget }) {
   const desktop = useIsDesktop()
   return (
     <ResponsiveSheet open={open} onOpenChange={onOpenChange} title="Внешний вид и поведение"
@@ -98,7 +165,7 @@ export default function SettingsSheet({ open, onOpenChange }) {
           <X className="h-8 w-8 rounded-full bg-white/[0.07] p-1.5" />
         </button>}
       </div>
-      <Options />
+      <Options showBudget={showBudget} />
     </ResponsiveSheet>
   )
 }

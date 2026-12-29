@@ -31,6 +31,8 @@ export default function AddExpense({
     () => pickTitleSuggestions(transactions, desc, 4),
     [transactions, desc],
   )
+  // Keep the existing suggestion strip's height even when the query has no matches.
+  const hasSuggestions = useMemo(() => transactions.some(t => t.description?.trim()), [transactions])
   const descKey = desc.trim().toLowerCase()
 
   const submit = async () => {
@@ -70,13 +72,14 @@ export default function AddExpense({
       onSubmit={submit}
       onClose={onClose}
       submitLabel="Добавить расход"
-      suggestions={compact => titleChips.length > 0 && (
+      suggestions={compact => hasSuggestions && (
         <div
           role="group"
+          aria-hidden={!titleChips.length}
           aria-label="Частые названия"
           className={cn(
             'flex items-center gap-1.5 overflow-x-auto no-scrollbar',
-            compact ? 'mt-2' : 'mt-2.5',
+            compact ? 'mt-2 h-[30px]' : 'mt-2.5 h-[34px]',
           )}
         >
           {titleChips.map(title => {

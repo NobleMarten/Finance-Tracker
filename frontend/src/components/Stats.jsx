@@ -8,6 +8,7 @@ import { MONTHS_NOM, MONTHS_GEN, MONTHS_SHORT } from '../utils/months'
 import { plural } from '../utils/plural'
 import { usePrefersReducedMotion } from '../hooks/useReducedMotion'
 import MoneyAmount from './MoneyAmount'
+import BudgetPaceCard from './BudgetPaceCard'
 import AnimatedTotal from './AnimatedTotal'
 import PullToRefresh from './PullToRefresh'
 import DayDetail from './DayDetail'
@@ -172,6 +173,9 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
   const isEmpty = stats && !loading && stats.insights.count === 0
 
   const total = stats?.currentmonth ?? 0
+  const paceCard = isCurrentMonth && stats && (
+    <BudgetPaceCard spentRub={total} now={now} className={desktop ? '' : 'mb-4'} />
+  )
   const daysInMonth = getDaysInMonth(month, year)
   const avgCalendar = maxDay > 0 ? Math.round(total / maxDay) : 0
   const forecast = isCurrentMonth && maxDay > 0 ? Math.round((total / maxDay) * daysInMonth) : null
@@ -364,6 +368,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                 )}
               </div>
 
+              {paceCard}
               {stats && !loading && (
                 <div className="grid grid-cols-2 gap-3.5 animate-fade-in delay-1">
                   {statCards}
@@ -635,6 +640,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
             </div>
           </header>
 
+          {paceCard}
           {loading && <StatsSkeleton />}
 
           {error && (
