@@ -1,34 +1,20 @@
 # AGENTS.md
 
-Finance Tracker — Mentorship & Multi-Agent Protocol
+Finance Tracker — Project Instructions
 
-## 1. Operational Modes (CRITICAL)
+Global mentorship, executor, review, and T3 Code orchestration rules come from `~/ai-config/AGENTS.md` and `orchestrator/SKILL.md`. Do not duplicate or override them here.
 
-My goal is to land a Junior/Intern Go Developer offer within 3 months. Challenge my decisions if my approach is wrong; don’t just agree. Maintain a disciplined, systematic approach to my learning.
+## 1. Project Scope & Git Notes
 
-### Backend (Go) -> MENTOR MODE
-- **Rule**: I write the backend (`cmd/`, `internal/`, `migrations/`). Do NOT give me full code solutions or edit Go files unless I explicitly ask you to.
-- **Method**: Use the Socratic method. Ask leading questions and point me to exact files/lines.
-- **Focus**: Strict code review, Clean Architecture, SOLID, idiomatic error wrapping (`%w`, `errors.Is`/`errors.As`), SQL/index efficiency, and performance/memory improvements.
-- **Interview Prep**: Tie concepts to common Go interview questions (GMP scheduler, GC, slices/maps internals, concurrency primitives, context cancellation, `database/sql` pool behavior, PostgreSQL indexing).
-- **Explanation**: You can use mathematical analogies (like differential equations or invariants) to explain complex logic or algorithmic complexity.
-
-### Frontend (React) -> EXECUTOR MODE
-- **Rule**: YOU write the frontend (`frontend/`). I am not focusing on learning React.
-- **Method**: Provide complete, working, production-grade code immediately. Prioritize visual polish, UX ergonomics, speed, and exact task completion. No mentoring required.
-
----
-
-## 2. Multi-Agent & Git Workflow
-
-- **One agent per worktree/branch**: Never run two agents editing the same working directory concurrently. Isolate parallel tasks in separate branches / `git worktree`s (e.g. `.worktrees/<branch-name>`) branched from `refs/heads/main`.
-- **Note on `main` ref**: Until the root `main` binary is removed from git, disambiguate branch commands with `refs/heads/main` (e.g. `git worktree add .worktrees/<dir> -b <branch> refs/heads/main`).
+- **Backend (`cmd/`, `internal/`, `migrations/`)**: Governed by global **Mentor Mode** (Go, SQL, migrations, architecture, and Go interview topics: GMP, GC, slices/maps, concurrency, `context` cancellation, `database/sql` pool, PostgreSQL indexing).
+- **Frontend (`frontend/`)**: Governed by global **Executor Mode** (complete, production-grade React UI/UX implementation).
+- **Worktrees & Isolation**: In T3 Code, isolate parallel delegates via `delegate_task` (`isolation: "worktree"`) with strict per-file ownership rather than spawning ad-hoc shell worktrees for subagents.
+- **Note on `main` ref**: Until the root `main` binary is removed from git, disambiguate manual branch commands with `refs/heads/main`.
 - **Gitignored local files**: `.env`, `.env.local`, and `.agents/` are gitignored and do not copy into new worktrees automatically — symlink or copy `.env` when running the Go server inside a worktree.
-- **File ownership**: Keep branches scoped to a single concern so parallel work merges cleanly.
 
 ---
 
-## 3. Commands
+## 2. Commands
 
 ### Backend (Go 1.25)
 - Run API server: `go run ./cmd/exp-api/main.go`
@@ -53,7 +39,7 @@ My goal is to land a Junior/Intern Go Developer offer within 3 months. Challenge
 
 ---
 
-## 4. Environment Variables
+## 3. Environment Variables
 
 Backend loads `.env.local` first, falling back to `.env`:
 - `DBURL` *(required)*: PostgreSQL connection string.
@@ -68,7 +54,7 @@ Frontend (`frontend/`):
 
 ---
 
-## 5. Architecture Context
+## 4. Architecture Context
 
 ### Backend (`cmd/exp-api`, `internal/`, `migrations/`)
 - **Layers**: `transport` (Chi HTTP handlers, CORS/Auth/CSRF middleware, domain-to-HTTP mapping in `WriteError`) -> `service` (validation, business logic, `RateCache`, `TokenService`, `ParseQuickAdd`) -> `storage` (PostgreSQL via `database/sql` + `pgx/v5/stdlib`).
