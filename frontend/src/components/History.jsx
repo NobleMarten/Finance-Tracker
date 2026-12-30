@@ -155,12 +155,13 @@ function useHistoryData(transactions, seg, offset, boundary, ready) {
 
 export default function History({
   transactions, loading, onDelete, onEdit, onRefresh, onAddExpense,
-  reports, view, onViewChange, desktop = false, pagination, nextCursor, summaryRevision,
+  reports, view, onViewChange, searchFocusSeq = 0, desktop = false, pagination, nextCursor, summaryRevision,
 }) {
   const { seg, offset } = view
-  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(searchFocusSeq > 0)
   const [query, setQuery] = useState('')
   const searchInputRef = useRef(null)
+  const handledSeq = useRef(0)
   const selectButton = useRef(null)
   const [category, setCategory] = useState(null)
   // null means normal editing, an empty Set means selection with no rows checked.
@@ -176,6 +177,15 @@ export default function History({
     setSelection(null)
     selectButton.current?.focus({ preventScroll: true })
   }, [])
+
+  useEffect(() => {
+    if (searchFocusSeq > 0 && searchFocusSeq !== handledSeq.current) {
+      handledSeq.current = searchFocusSeq
+      resetList()
+      setSearchOpen(true)
+      requestAnimationFrame(() => searchInputRef.current?.focus({ preventScroll: true }))
+    }
+  }, [searchFocusSeq, resetList])
 
   const trimmedQuery = query.trim().toLowerCase()
   const searching = trimmedQuery.length > 0
@@ -263,7 +273,7 @@ export default function History({
 
   const searchBar = (
     <div className="relative flex items-center">
-      <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-[var(--qg-canvas-quiet)]" strokeWidth={2} />
+      <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-[var(--qg-quiet)]" strokeWidth={2} />
       <input
         ref={searchInputRef}
         type="search"
@@ -278,7 +288,7 @@ export default function History({
         }}
         placeholder="Поиск по операциям…"
         aria-label="Поиск по операциям"
-        className="qg-canvas-control h-11 w-full rounded-2xl border border-white/[0.11] bg-white/[0.048] pl-10 pr-10 text-[16px] lg:text-[14px] font-medium text-[var(--qg-canvas-ink)] outline-none placeholder:text-[var(--qg-canvas-quiet)] focus:ring-2 focus:ring-[var(--qg-canvas-muted)]"
+        className="h-11 w-full rounded-2xl border border-white/[0.11] bg-white/[0.048] pl-10 pr-10 text-[16px] lg:text-[14px] font-medium text-[var(--qg-primary)] outline-none placeholder:text-[var(--qg-quiet)] focus:border-[var(--qg-accent)]"
       />
       {query && (
         <button
@@ -288,7 +298,7 @@ export default function History({
             searchInputRef.current?.focus({ preventScroll: true })
           }}
           aria-label="Очистить поиск"
-          className="absolute right-1.5 flex h-8 w-8 items-center justify-center rounded-full text-[var(--qg-canvas-quiet)] hover:bg-white/[0.08] hover:text-[var(--qg-canvas-ink)]"
+          className="absolute right-1.5 flex h-8 w-8 items-center justify-center rounded-full text-[var(--qg-quiet)] hover:bg-white/[0.08] hover:text-[var(--qg-primary)]"
         >
           <X className="h-4 w-4" />
         </button>
@@ -337,7 +347,7 @@ export default function History({
       aria-label={selectMode ? 'Завершить выбор' : 'Выбрать операции'}
       aria-pressed={selectMode}
       onClick={() => setSelection(selectMode ? null : new Set())}
-      className="qg-header-btn flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-canvas-muted)]"
+      className="qg-profile-btn flex h-11 w-11 items-center justify-center rounded-full text-[var(--qg-primary)] aria-pressed:text-[var(--qg-accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
     >
       {selectMode ? <X size={20} /> : <ListChecks size={21} />}
     </button>
@@ -356,7 +366,7 @@ export default function History({
       <div className="flex flex-1 min-h-0 flex-col">
         <div className="mx-auto flex w-full max-w-5xl flex-1 min-h-0 flex-col px-6 pt-8">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-            <h1 className="text-[26px] font-extrabold tracking-tight text-[var(--qg-canvas-ink)]">История</h1>
+            <h1 className="text-[26px] font-extrabold tracking-tight text-[var(--qg-primary)]">История</h1>
             <div className="flex items-center gap-3">
               {selectionToggle}
               <div className="w-[240px]">{searchBar}</div>
@@ -386,7 +396,7 @@ export default function History({
             <div className="flex flex-1 min-h-0 gap-6 pb-8">
               <aside className="flex w-[320px] flex-shrink-0 flex-col gap-4">
                 <PeriodHero seg={seg} offset={offset} setOffset={setOffset} data={data} onAdd={onAdd} desktop />
-                <p className="qg-on-scroll self-start px-1 text-[11px] leading-relaxed text-[var(--qg-quiet)]">
+                <p className="px-1 text-[11px] leading-relaxed text-[var(--qg-quiet)]">
                   Стрелки ← → переключают периоды
                 </p>
               </aside>
@@ -420,7 +430,7 @@ export default function History({
         {/* Mobile header: centered ExtraBold title + search toggle on right */}
         <div className="grid grid-cols-[44px_1fr_44px] items-center">
           {selectionToggle || <div aria-hidden="true" className="h-11 w-11" />}
-          <h1 className="text-center text-[21px] font-extrabold tracking-[-0.01em] text-[var(--qg-canvas-ink)]">
+          <h1 className="text-center text-[21px] font-extrabold tracking-[-0.01em] text-[var(--qg-primary)]">
             История
           </h1>
           <button
@@ -428,7 +438,7 @@ export default function History({
             onClick={toggleSearch}
             aria-label={searchOpen ? 'Закрыть поиск' : 'Поиск по операциям'}
             aria-expanded={searchOpen}
-            className="qg-header-btn flex h-11 w-11 items-center justify-center rounded-full transition-transform active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-canvas-muted)]"
+            className="qg-profile-btn flex h-[44px] w-[44px] items-center justify-center rounded-full text-[var(--qg-primary)] transition-transform active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
           >
             {searchOpen ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}
           </button>
@@ -582,7 +592,7 @@ const PeriodRow = memo(function PeriodRow({ t, seg, desktop, selected, divider, 
 function CategoryFilters({ categories, active, onChange, partial }) {
   const chip = 'flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.045] px-3 text-[13px] font-semibold text-[var(--qg-secondary)] aria-pressed:border-[var(--qg-accent)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--qg-primary)] hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--qg-accent)]'
   return (
-    <div className="qg-on-scroll min-w-0 lg:mb-4">
+    <div className="min-w-0 lg:mb-4">
       {partial && <p className="mb-1.5 text-[12px] text-[var(--qg-quiet)]">По загруженным операциям</p>}
       <div role="group" aria-label="Категории расходов" className="flex gap-2 overflow-x-auto overscroll-x-contain no-scrollbar pb-1">
         <button type="button" className={chip} aria-pressed={!active} onClick={() => onChange(null)}>Все</button>
@@ -629,7 +639,7 @@ function Segments({ seg, onSeg, desktop = false }) {
   return (
     <div
       className={cn(
-        'qg-canvas-control grid h-[46px] grid-cols-4 items-center rounded-[23px] border border-white/[0.118] bg-white/[0.043] p-1',
+        'grid h-[46px] grid-cols-4 items-center rounded-[23px] border border-white/[0.118] bg-white/[0.043] p-1',
         desktop && 'w-[340px]',
       )}
       role="group"
@@ -644,10 +654,10 @@ function Segments({ seg, onSeg, desktop = false }) {
             aria-pressed={active}
             onClick={() => onSeg(i)}
             className={cn(
-              'h-[38px] rounded-[19px] px-1 text-[13px] sm:text-[14px] font-semibold tracking-[-0.01em] transition-colors duration-150 active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-canvas-muted)]',
+              'h-[38px] rounded-[19px] px-1 text-[13px] sm:text-[14px] font-semibold tracking-[-0.01em] transition-colors duration-150 active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]',
               active
-                ? 'border border-white/[0.118] bg-white/[0.122] text-[var(--qg-canvas-ink)]'
-                : 'border border-transparent text-[var(--qg-canvas-muted)] hover:text-[var(--qg-canvas-ink)]',
+                ? 'border border-white/[0.118] bg-white/[0.122] text-[var(--qg-primary)]'
+                : 'border border-transparent text-[var(--qg-quiet)] hover:text-[var(--qg-primary)]',
             )}
           >
             {lbl}
@@ -839,7 +849,7 @@ function Group({ group, periodTotal, children, desktop = false, partial = false 
   return (
     <section className={desktop ? 'mb-5 px-3' : ''}>
       {group.label && (
-        <div className="qg-on-scroll mb-2.5 px-1">
+        <div className="mb-2.5 px-1">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">
               <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-white/[0.07] text-[var(--qg-accent)]">

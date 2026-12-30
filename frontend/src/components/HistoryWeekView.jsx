@@ -170,11 +170,11 @@ export default function HistoryWeekView({
           type="button"
           onClick={() => setOffset(o => o + 1)}
           aria-label="Предыдущая неделя"
-          className="qg-header-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/[0.06] active:scale-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-canvas-muted)]"
+          className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-[var(--qg-primary)] transition-colors hover:bg-white/[0.06] active:scale-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
         >
           <ChevronLeft className="h-5 w-5" strokeWidth={2.1} />
         </button>
-        <div className="qg-week-range min-w-0 px-2 text-center text-[16px] font-semibold tracking-[-0.01em] text-[var(--qg-canvas-ink)]">
+        <div className="min-w-0 px-2 text-center text-[16px] font-semibold tracking-[-0.01em] text-[var(--qg-primary)]">
           {rangeLabel}
         </div>
         <button
@@ -182,7 +182,7 @@ export default function HistoryWeekView({
           onClick={() => setOffset(o => Math.max(0, o - 1))}
           disabled={offset === 0}
           aria-label="Следующая неделя"
-          className="qg-header-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:enabled:bg-white/[0.06] active:enabled:scale-90 disabled:opacity-25 disabled:cursor-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-canvas-muted)]"
+          className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-[var(--qg-primary)] transition-colors hover:enabled:bg-white/[0.06] active:enabled:scale-90 disabled:opacity-25 disabled:cursor-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
         >
           <ChevronRight className="h-5 w-5" strokeWidth={2.1} />
         </button>

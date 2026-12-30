@@ -4,7 +4,6 @@ import { mockApi } from './fixtures'
 const SHOTS_DIR = 'screenshots/stage9-acceptance'
 
 const THEMES = [
-  { id: 'e', label: 'Небо', top: '#dff0ff' },
   { id: 'a', label: 'Океан', top: '#060a10' },
   { id: 'b', label: 'Закат', top: '#0c070c' },
   { id: 'c', label: 'Лаванда', top: '#08070b' },
@@ -59,7 +58,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('tabpanel')).toContainText(/12\s?530/)
 })
 
-test('stage 9.2: Home and Settings across viewports and 5 themes without overflow', async ({ page, isMobile }) => {
+test('stage 9.2: Home and Settings across viewports and 4 themes without overflow', async ({ page, isMobile }) => {
   const viewports = isMobile
     ? [
         { width: 320, height: 568 },
@@ -79,15 +78,21 @@ test('stage 9.2: Home and Settings across viewports and 5 themes without overflo
     const gearBox = await gear.boundingBox()
     expect(gearBox.x + gearBox.width).toBeLessThanOrEqual(vp.width)
 
-    const add = page.locator('.qg-quick-panel button')
-    await expect(add).toHaveCount(1)
-    await expect(add).toHaveAccessibleName('Добавить расход')
-    const box = await add.boundingBox()
-    expect(box.x).toBeGreaterThanOrEqual(0)
-    expect(box.x + box.width).toBeLessThanOrEqual(vp.width + 0.5)
-    expect(box.height).toBeGreaterThanOrEqual(48)
+    // Verify all 4 quick-action buttons fit inside viewport width without overlapping.
+    const quickBoxes = await page.locator('.qg-quick-panel button').evaluateAll(els =>
+      els.map(el => {
+        const r = el.getBoundingClientRect()
+        return { x: r.x, right: r.right, width: r.width }
+      }),
+    )
+    expect(quickBoxes).toHaveLength(4)
+    for (let i = 0; i < quickBoxes.length; i++) {
+      expect(quickBoxes[i].x).toBeGreaterThanOrEqual(0)
+      expect(quickBoxes[i].right).toBeLessThanOrEqual(vp.width + 0.5)
+      if (i > 0) expect(quickBoxes[i].x).toBeGreaterThanOrEqual(quickBoxes[i - 1].right - 1)
+    }
 
-    // Open Settings and check all 5 themes, readability, bottom reachability, and overflow.
+    // Open Settings and check all 4 themes, readability, bottom reachability, and overflow.
     await gear.click()
     const dialog = settingsDialog(page)
     await expect(dialog).toBeVisible()
@@ -117,11 +122,11 @@ test('stage 9.2: Home and Settings across viewports and 5 themes without overflo
         })
       }
 
-      // Reach the last setting (recent count and footer note) inside the sheet.
-      const lastSetting = btn(dialog, '10')
+      // Reach the last setting (Action 4 + footer note) inside the sheet.
+      const lastAction = dialog.getByLabel('Действие 4')
       const footer = dialog.getByText('Настройки сохраняются на этом устройстве')
       await footer.scrollIntoViewIfNeeded()
-      await expect(lastSetting).toBeInViewport()
+      await expect(lastAction).toBeInViewport()
       await expect(footer).toBeInViewport()
 
       if ((vp.width === 320 || vp.width === 375) && theme.id === 'd') {
@@ -138,7 +143,7 @@ test('stage 9.2: Home and Settings across viewports and 5 themes without overflo
     await expect(dialog).toBeHidden()
     await expect(gear).toBeFocused()
 
-    // Capture Home in theme d (Вино) and theme a (Океан) on every viewport, plus e/b/c on 320/390/1440.
+    // Capture Home in theme d (Вино) and theme a (Океан) on every viewport, plus b/c on 320/390/1440.
     await page.screenshot({
       path: `${SHOTS_DIR}/home-${tag}-theme-d.png`,
       scale: 'css',
@@ -160,9 +165,9 @@ test('stage 9.2: Home and Settings across viewports and 5 themes without overflo
     await page.keyboard.press('Escape')
     await expect(profile).toBeHidden()
 
-    // Capture Home in themes e/a/b/c by switching via SettingsSheet.
+    // Capture Home in themes a/b/c by switching via SettingsSheet.
     if (vp.width === 320 || vp.width === 390 || vp.width === 1440) {
-      for (const theme of THEMES.slice(0, -1)) {
+      for (const theme of THEMES.slice(0, 3)) {
         await gear.click()
         await dialog.getByText(theme.label, { exact: true }).click()
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme.id)
@@ -198,8 +203,15 @@ test('stage 9.3: preferences persist on reload with RUB/USD, privacy, add flow a
   await btn(dialog, 'Компактно').click()
   await dialog.getByRole('switch', { name: 'Анимация сумм' }).click()
 
-  await expect(dialog.getByText('Быстрые действия')).toHaveCount(0)
-  await expect(dialog.getByLabel(/^Действие /)).toHaveCount(0)
+  // Swap occupied quick-action slots and confirm Add never disappears or duplicates.
+  await dialog.getByLabel('Действие 1').selectOption('search')
+  await expect(dialog.getByLabel('Действие 4')).toHaveValue('add')
+  await dialog.getByLabel('Действие 2').selectOption('stats')
+  await dialog.getByLabel('Действие 3').selectOption('history')
+
+  const selectedValues = await dialog.locator('select').evaluateAll(els => els.map(el => el.value))
+  expect(selectedValues).toEqual(['search', 'stats', 'history', 'add'])
+  expect(new Set(selectedValues).size).toBe(4)
 
   await btn(dialog, 'Закрыть').click()
   await expect(dialog).toBeHidden()
@@ -211,9 +223,11 @@ test('stage 9.3: preferences persist on reload with RUB/USD, privacy, add flow a
   await expect(page.locator('.qg-tx-row').first()).toHaveCSS('padding-top', '4px')
   await expect(page.locator('.qg-total [data-count]')).toHaveCount(0)
 
-  const add = page.locator('.qg-quick-panel button')
-  await expect(add).toHaveCount(1)
-  await expect(add).toHaveAccessibleName('Добавить расход')
+  const quickButtons = page.locator('.qg-quick-panel button')
+  await expect(quickButtons).toHaveCount(4)
+  const quickLabels = await quickButtons.evaluateAll(els => els.map(el => el.getAttribute('aria-label')))
+  expect(new Set(quickLabels).size).toBe(4)
+  expect(quickLabels[3]).toBe('Добавить расход')
 
   // Verify currency switch (RUB -> USD -> RUB) and privacy toggle do not trigger extra API fetches.
   const apiCalls = []
@@ -239,14 +253,14 @@ test('stage 9.3: preferences persist on reload with RUB/USD, privacy, add flow a
 
   expect(apiCalls).toEqual([])
 
-  // Confirm the "Добавить расход" button still works end-to-end.
+  // Confirm moved "Добавить расход" button still works end-to-end.
   const posted = []
   page.on('request', req => {
     if (req.method() === 'POST' && new URL(req.url()).pathname === '/api/expenses') {
       posted.push(req.postDataJSON().amount)
     }
   })
-  await add.click()
+  await quickButtons.nth(3).click()
   const addDialog = page.getByRole('dialog', { name: 'Новый расход' })
   await expect(addDialog).toBeVisible()
   await addDialog.getByRole('textbox', { name: 'Сумма в рублях' }).fill('250')

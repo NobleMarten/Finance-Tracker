@@ -296,19 +296,19 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
       <div className="relative flex-1 min-h-0 overflow-y-auto">
         <div className="mx-auto w-full max-w-5xl px-6 pb-12 pt-8">
           <div className="mb-6 flex items-center justify-between animate-fade-in">
-            <h1 className="text-[26px] font-bold tracking-tight text-[var(--qg-canvas-ink)]">
+            <h1 className="text-[26px] font-bold tracking-tight text-[var(--qg-primary)]">
               Статистика
             </h1>
-            <div className="qg-canvas-control flex border border-white/10 bg-white/[0.05] items-center gap-1 rounded-[16px] p-1">
+            <div className="qg-glass-card flex items-center gap-1 rounded-[16px] p-1">
               <button
                 type="button"
                 onClick={prevMonth}
                 aria-label="Предыдущий месяц"
-                className="flex h-8 w-8 items-center justify-center rounded-xl text-[var(--qg-canvas-muted)] transition-colors hover:bg-white/[0.08] hover:text-[var(--qg-canvas-ink)]"
+                className="flex h-8 w-8 items-center justify-center rounded-xl text-[var(--qg-secondary)] transition-colors hover:bg-white/[0.08] hover:text-[var(--qg-primary)]"
               >
                 <ChevronLeftIcon className="h-4 w-4" strokeWidth={2.1} />
               </button>
-              <span className="min-w-[144px] px-3 text-center text-[13px] font-semibold text-[var(--qg-canvas-ink)]">
+              <span className="min-w-[144px] px-3 text-center text-[13px] font-semibold text-[var(--qg-primary)]">
                 {MONTHS_FULL[month - 1]} {year}
               </span>
               <button
@@ -316,7 +316,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                 onClick={nextMonth}
                 disabled={isCurrentMonth}
                 aria-label="Следующий месяц"
-                className="flex h-8 w-8 items-center justify-center rounded-xl text-[var(--qg-canvas-muted)] transition-colors hover:enabled:bg-white/[0.08] hover:enabled:text-[var(--qg-canvas-ink)] disabled:opacity-25"
+                className="flex h-8 w-8 items-center justify-center rounded-xl text-[var(--qg-secondary)] transition-colors hover:enabled:bg-white/[0.08] hover:enabled:text-[var(--qg-primary)] disabled:opacity-25"
               >
                 <ChevronRightIcon className="h-4 w-4" strokeWidth={2.1} />
               </button>
@@ -326,7 +326,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
           {error && (
             <div
               className="mb-5 rounded-[18px] border border-[var(--danger-border)] px-4 py-3 text-[13px]"
-              style={{ background: 'var(--qg-alert-bg, var(--danger-soft))', color: 'var(--danger)' }}
+              style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}
             >
               <p role="alert">{error}</p>
               <button type="button" className="mt-2 rounded px-2 py-1 font-semibold underline" onClick={loadStats}>
@@ -581,7 +581,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
           {/* Header + month navigation */}
           <header {...swipe} style={swipe.style} className="mb-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[var(--qg-canvas-ink)]">
+              <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[var(--qg-primary)]">
                 Статистика
               </h1>
               <div className="flex items-center gap-1 max-[369px]:w-full max-[369px]:justify-between">
@@ -589,11 +589,11 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                   type="button"
                   onClick={prevMonth}
                   aria-label="Предыдущий месяц"
-                  className="qg-header-btn flex h-9 w-9 items-center justify-center rounded-full transition-transform active:scale-90"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.06] text-[var(--qg-primary)] transition-transform active:scale-90"
                 >
                   <ChevronLeftIcon className="h-4 w-4" strokeWidth={2.1} />
                 </button>
-                <div className="min-w-[114px] text-center text-[13px] font-semibold text-[var(--qg-canvas-muted)]">
+                <div className="min-w-[114px] text-center text-[13px] font-semibold text-[var(--qg-secondary)]">
                   {MONTHS_FULL[month - 1]} {year}
                 </div>
                 <button
@@ -601,7 +601,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
                   onClick={nextMonth}
                   disabled={isCurrentMonth}
                   aria-label="Следующий месяц"
-                  className="qg-header-btn flex h-9 w-9 items-center justify-center rounded-full transition-transform active:enabled:scale-90 disabled:opacity-25"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.06] text-[var(--qg-primary)] transition-transform active:enabled:scale-90 disabled:opacity-25"
                 >
                   <ChevronRightIcon className="h-4 w-4" strokeWidth={2.1} />
                 </button>
@@ -646,7 +646,7 @@ export default function Stats({ onAddExpense, onEdit, desktop = false, summaryRe
           {error && (
             <div
               className="mb-4 rounded-[18px] border border-[var(--danger-border)] px-4 py-3 text-[13px]"
-              style={{ background: 'var(--qg-alert-bg, var(--danger-soft))', color: 'var(--danger)' }}
+              style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}
             >
               <p role="alert">{error}</p>
               <button type="button" className="mt-2 rounded px-2 py-1 font-semibold underline" onClick={loadStats}>

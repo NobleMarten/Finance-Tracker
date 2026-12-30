@@ -1,11 +1,11 @@
-import { Vibrate, X, Hash } from 'lucide-react'
+import { ChevronDown, Vibrate, X, Hash } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useDisplay } from '../context/DisplayContext'
 import { MAX_AMOUNT, parseAmount } from '../utils/expenseAmount'
 import { fmtShort } from '../utils/format'
 import { useIsDesktop } from '../hooks/useMediaQuery'
 import { usePrefersReducedMotion } from '../hooks/useReducedMotion'
-import { setPreference, usePreference } from '../lib/preferences'
+import { ACTIONS, chooseAction, setPreference, usePreference } from '../lib/preferences'
 import { haptic, supportsHaptics } from '../lib/haptics'
 import ResponsiveSheet from './ResponsiveSheet'
 import ThemePicker from './ThemePicker'
@@ -128,6 +128,26 @@ function Options({ showBudget }) {
         options={[['day', 'Сегодня'], ['week', 'Неделя'], ['month', 'Месяц']]} />
       <Choices field="recent" label="Последние операции" value={prefs.recent ?? (desktop ? 10 : 8)}
         options={[3, 5, 8, 10].map(n => [n, n])} />
+      <h3 className="mt-6 text-[17px] font-bold">Быстрые действия</h3>
+      <p className="mt-1 text-[12px] leading-relaxed text-[var(--qg-secondary)]">
+        Выберите действие для каждой позиции. Занятые кнопки поменяются местами.
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {prefs.actions.map((action, index) => (
+          <label key={index} className="relative flex min-w-0 items-center rounded-2xl border border-white/10 bg-white/[0.04]">
+            <span aria-hidden="true" className="pointer-events-none absolute left-2.5 text-[12px] font-bold text-[var(--qg-accent)]">{index + 1}</span>
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 truncate pl-7 pr-5 text-[14px] font-semibold max-[359px]:pl-6 max-[359px]:text-[12px]">{ACTIONS[action]}</span>
+            <select aria-label={`Действие ${index + 1}`} value={action} data-vaul-no-drag=""
+              className="h-12 w-full cursor-pointer appearance-none rounded-2xl bg-transparent text-[16px] text-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)] [&>option]:text-black [&>option]:bg-white"
+              onChange={event => { chooseAction(index, event.target.value); haptic() }}>
+              {Object.entries(ACTIONS).map(([id, label]) => (
+                <option key={id} value={id} disabled={action === 'add' && !prefs.actions.includes(id)}>{label}</option>
+              ))}
+            </select>
+            <ChevronDown aria-hidden="true" size={14} className="pointer-events-none absolute right-1.5 text-[var(--qg-quiet)]" />
+          </label>
+        ))}
+      </div>
       <p className="mt-5 text-center text-[12px] text-[var(--qg-quiet)]">Настройки сохраняются на этом устройстве</p>
     </div>
   )

@@ -5,13 +5,12 @@
 export const THEME_KEY = 'ft_theme'
 
 export const THEMES = [
-  { id: 'e', label: 'Небо', swatch: 'linear-gradient(150deg, #dff0ff 0%, #4d94e4 50%, #0d2756 100%)' },
   { id: 'a', label: 'Океан', swatch: 'linear-gradient(135deg, #376fc6 0%, #164682 52%, #060a10 100%)' },
   { id: 'b', label: 'Закат', swatch: 'linear-gradient(135deg, #f4549c 0%, #702f59 52%, #0c070c 100%)' },
   { id: 'c', label: 'Лаванда', swatch: 'linear-gradient(135deg, #be9aff 0%, #492773 52%, #08070b 100%)' },
   { id: 'd', label: 'Вино', swatch: 'linear-gradient(135deg, #ff4457 0%, #742731 52%, #070607 100%)' },
 ]
-export const DEFAULT_THEME = 'e'
+export const DEFAULT_THEME = 'a'
 
 const byId = (id) => THEMES.find(t => t.id === id)
 

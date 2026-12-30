@@ -43,7 +43,7 @@ test('short expense sheet fits before any scroll and remains usable with the key
 test('wine theme persists and updates the system colour before reload', async ({ page }) => {
   await page.goto('/')
   await button(page, 'Настройки').click()
-  await expect(page.getByRole('radio')).toHaveCount(5)
+  await expect(page.getByRole('radio')).toHaveCount(4)
   await page.getByText('Вино', { exact: true }).click()
   await expect(page.getByRole('radio', { name: 'Вино' })).toBeChecked()
   expect(await page.evaluate(() => localStorage.getItem('ft_theme'))).toBe('d')
@@ -101,15 +101,13 @@ test('submit directly from description without closing the keyboard first', asyn
   expect((await post).postDataJSON()).toEqual({ title: 'Метро', amount: 7 })
 })
 
-test('all five palettes switch without fetching reports and keep the status bar in sync', async ({ page }) => {
+test('all four palettes switch without fetching reports and keep the status bar in sync', async ({ page }) => {
   const calls = []
   page.on('request', request => {
     if (new URL(request.url()).pathname.startsWith('/api/')) calls.push(request.url())
   })
   await page.goto('/')
-  await expect(page.locator('.qg-tx-row').first()).toBeEnabled()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'e')
-  await expect(page.locator('meta[name=theme-color]').first()).toHaveAttribute('content', '#dff0ff')
+  await expect(page.getByRole('button', { name: /^Повторить:/ })).toBeEnabled()
   await button(page, 'Профиль').click()
   await expect(page.getByRole('radio')).toHaveCount(0)
   await page.keyboard.press('Escape')
@@ -118,7 +116,6 @@ test('all five palettes switch without fetching reports and keep the status bar 
   for (const [id, label, top] of [
     ['b', 'Закат', '#0c070c'], ['c', 'Лаванда', '#08070b'],
     ['d', 'Вино', '#070607'], ['a', 'Океан', '#060a10'],
-    ['e', 'Небо', '#dff0ff'],
   ]) {
     await page.getByText(label, { exact: true }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', id)

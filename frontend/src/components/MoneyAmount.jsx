@@ -4,13 +4,14 @@ import { cn } from '@/lib/utils'
 
 /**
  * Renders a monetary figure in the active display currency (RUB or USD)
- * with automatic privacy masking.
+ * with muted cents and automatic privacy masking.
  */
 export default function MoneyAmount({
   rub,
   signed = false,
   withSymbol = true,
   className,
+  fractionClassName,
   currencyOverride,
   rateOverride,
   hiddenOverride,
@@ -26,7 +27,7 @@ export default function MoneyAmount({
     <span className={cn('tabular-nums', className)} aria-label={parts.masked ? 'Сумма скрыта' : undefined}>
       {parts.main}
       {parts.fraction && (
-        <span className="text-[var(--qg-fraction)]">{parts.fraction}</span>
+        <span className={cn('text-[var(--qg-quiet)]', fractionClassName)}>{parts.fraction}</span>
       )}
       {parts.symbol}
       {parts.srUnit && <span className="sr-only">{parts.srUnit}</span>}

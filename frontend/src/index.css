@@ -3,8 +3,10 @@
 @tailwind utilities;
 
 /* ─── QuietGlass Design System ───
-   e = Небо (default), a = Океан, b = Закат, c = Лаванда, d = Вино.
-   Only the Sky theme blurs glass surfaces. Transaction rows share their card. */
+   Four dark themes keyed by ft_theme (data-theme="a|b|c|d"):
+   a = Океан (ocean.elyx), b = Закат (sunset.elyx),
+   c = Лаванда (ui.elyx), d = Вино (ruby.elyx).
+   Zero backdrop-filter blur and zero continuous background animations. */
 
 :root {
   color-scheme: dark;
@@ -276,10 +278,6 @@
 :root,
 [data-theme] {
   --mesh-top: var(--qg-base);
-  --qg-fraction: var(--qg-quiet);
-  --qg-canvas-ink: var(--qg-primary);
-  --qg-canvas-muted: var(--qg-secondary);
-  --qg-canvas-quiet: var(--qg-quiet);
 
   --background: var(--qg-base-rgb);
   --foreground: var(--qg-primary-rgb);
@@ -324,41 +322,6 @@
   --chart-active: var(--qg-accent);
 }
 
-/* Небо — dark sapphire surfaces beneath a light sky. */
-[data-theme='e'] {
-  --mesh-top: #dff0ff;
-  --qg-canvas-ink: #071731;
-  --qg-canvas-muted: #294a77;
-  --qg-canvas-quiet: #3a5e8f;
-  --qg-base: #0b1f42;
-  --qg-base-rgb: 11 31 66;
-  --qg-surface: #0e254c;
-  --qg-surface-rgb: 14 37 76;
-  --qg-primary: #f5faff;
-  --qg-primary-rgb: 245 250 255;
-  --qg-secondary: #c7ddf8;
-  --qg-quiet: #adc8eb;
-  --qg-quiet-rgb: 173 200 235;
-  --qg-accent: #7ec4ff;
-  --qg-accent-rgb: 126 196 255;
-  --qg-fraction: currentColor;
-  --qg-divider: rgb(214 235 255 / 0.15);
-  --qg-sheetTop: #143361;
-  --qg-sheetEnd: var(--qg-base);
-  --qg-dateBg: #103368;
-  --qg-dateText: var(--qg-accent);
-  --qg-dateIcon: var(--qg-accent);
-  --qg-saveTop: #2867cc;
-  --qg-plusTop: #3274d8;
-  --qg-plusEnd: #154495;
-  --qg-alert-bg: rgb(var(--qg-base-rgb) / 0.96);
-  --qg-edge: rgb(220 241 255 / 0.36);
-  --qg-glass-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.42),
-    inset 0 -1px 0 rgb(140 198 255 / 0.12),
-    0 18px 40px -14px rgb(7 25 62 / 0.30);
-}
-
 /* Keep .hero / .on-navy coherent on dark themed panels. */
 .hero,
 .on-navy {
@@ -368,7 +331,7 @@
   --text-ghost: rgba(255, 255, 255, 0.36);
 }
 
-/* ─── QuietGlass surfaces ─── */
+/* ─── QuietGlass Surfaces (no blur, no continuous animations) ─── */
 .qg-atmosphere {
   --dock-clearance: 32px;
   background-color: var(--qg-base);
@@ -410,10 +373,6 @@
 }
 
 .qg-stats-card {
-  /* The desktop Dashboard hero sits inside a card. */
-  --qg-canvas-ink: var(--qg-primary);
-  --qg-canvas-muted: var(--qg-secondary);
-  --qg-canvas-quiet: var(--qg-quiet);
   background: linear-gradient(125deg, var(--qg-statsLight) 0%, var(--qg-statsDark) 55%, var(--qg-graphDark) 100%);
   border: 1px solid rgba(255, 255, 255, 0.13);
   border-radius: 23px;
@@ -458,178 +417,9 @@
   border-radius: 18px;
 }
 
-.qg-header-btn,
 .qg-profile-btn {
   background: linear-gradient(140deg, rgba(255, 255, 255, 0.114) 0%, rgba(255, 255, 255, 0.027) 52%, rgba(255, 255, 255, 0.063) 100%);
   border: 1px solid rgba(255, 255, 255, 0.157);
-}
-
-.qg-header-btn {
-  color: var(--qg-canvas-ink);
-}
-
-.qg-top-nav {
-  background: rgb(var(--qg-base-rgb) / 0.96);
-}
-
-.qg-add-cta {
-  background:
-    linear-gradient(115deg, rgb(255 255 255 / 0.14), transparent 40%),
-    linear-gradient(140deg, var(--qg-plusTop), var(--qg-plusEnd) 56%, var(--qg-button));
-  border: 1px solid rgb(255 255 255 / 0.45);
-  box-shadow: inset 0 1px rgb(255 255 255 / 0.18), 0 4px 16px var(--qg-plusGlow);
-}
-
-.qg-nav-dock [aria-current='page'] {
-  background: linear-gradient(120deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.031));
-  border-color: rgb(255 255 255 / 0.05);
-}
-
-[data-theme='e'] .qg-atmosphere {
-  --qg-sky:
-    radial-gradient(84% 33% at 96% 33%, rgb(127 217 255 / 0.52), transparent),
-    radial-gradient(92% 43% at 0% 57%, rgb(84 193 255 / 0.45), transparent),
-    radial-gradient(98% 46% at 80% 92%, rgb(43 94 205 / 0.45), transparent),
-    linear-gradient(var(--mesh-top), #aed4fa 26%, #4a8fe3 50%, #194d9c 76%, #0c2859);
-  background-color: var(--mesh-top);
-  background-image: var(--qg-sky);
-}
-
-[data-theme='e'] :is(.qg-glass-card, .qg-stats-card, .qg-ribbon, .qg-quick-panel,
-                      .qg-nav-dock, .qg-popover, .qg-top-nav, .qg-header-btn) {
-  -webkit-backdrop-filter: var(--qg-frost, blur(22px) saturate(165%));
-  backdrop-filter: var(--qg-frost, blur(22px) saturate(165%));
-  border-color: var(--qg-edge);
-  box-shadow: var(--qg-glass-shadow);
-}
-
-[data-theme='e'] .qg-header-btn {
-  --qg-frost: blur(16px);
-  background: linear-gradient(rgb(255 255 255 / 0.72), rgb(232 245 255 / 0.46));
-  box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.92), 0 5px 16px rgb(13 46 95 / 0.13);
-}
-
-[data-theme='e'] .qg-canvas-control {
-  background: rgba(255, 255, 255, 0.58);
-  border: 1px solid rgba(11, 31, 63, 0.11);
-  box-shadow: inset 0 1px rgb(255 255 255 / 0.6), 0 4px 14px rgb(13 46 95 / 0.1);
-}
-
-[data-theme='e'] .qg-header-btn[aria-pressed='true'],
-[data-theme='e'] .qg-canvas-control [aria-pressed='true'],
-[data-theme='e'] .qg-top-nav [aria-current='page'] {
-  background: #fff;
-  border-color: rgb(11 31 63 / 0.14);
-  color: var(--qg-canvas-ink);
-}
-
-[data-theme='e'] .qg-top-nav {
-  background: rgb(223 240 255 / 0.72);
-  box-shadow: 0 4px 16px rgb(12 55 108 / 0.06);
-}
-
-/* Panels can scroll over the palest part of the sky. Keep small text bright. */
-[data-theme='e'] :is(.qg-glass-card, .qg-stats-card) {
-  --qg-secondary: #f0f7ff;
-  --qg-quiet: #e2efff;
-  --qg-accent: #cff1ff;
-  --danger: #ffc9d3;
-  --danger-soft: rgb(89 18 53 / 0.64);
-  --success: #beffe6;
-  --success-soft: rgb(1 52 62 / 0.64);
-  background:
-    linear-gradient(164deg, rgb(10 31 70 / 0.66), rgb(8 24 56 / 0.74)),
-    radial-gradient(120% 90% at 18% 0%, rgb(255 255 255 / 0.16), rgb(175 222 255 / 0.05) 48%, transparent 82%);
-  border-radius: 26px;
-}
-
-[data-theme='e'] .qg-ribbon {
-  background:
-    linear-gradient(rgb(6 38 94 / 0.46), rgb(6 38 94 / 0.28)),
-    linear-gradient(160deg, rgb(48 126 234 / 0.64), rgb(22 78 176 / 0.68));
-  border-radius: 22px;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.46), 0 8px 26px rgb(8 42 100 / 0.16);
-}
-
-[data-theme='e'] .qg-quick-panel {
-  --qg-frost: blur(24px) saturate(165%);
-  background: linear-gradient(rgb(16 46 96 / 0.44), rgb(9 29 68 / 0.56));
-  border-radius: 26px;
-}
-
-[data-theme='e'] .qg-quick-panel::before {
-  content: none;
-}
-
-[data-theme='e'] .qg-add-cta {
-  background:
-    radial-gradient(85% 85% at 50% -14%, rgb(255 255 255 / 0.38), transparent 80%),
-    linear-gradient(rgb(82 162 255 / 0.88), rgb(30 98 220 / 0.94) 56%, rgb(24 82 198 / 0.95));
-  border-color: rgb(220 241 255 / 0.58);
-  text-shadow: 0 1px 3px rgb(3 35 108 / 0.48);
-  box-shadow:
-    inset 0 1px 1px rgb(255 255 255 / 0.55),
-    inset 0 -2px 5px rgb(8 32 84 / 0.25),
-    0 0 20px rgb(62 171 255 / 0.46),
-    0 10px 24px -6px rgb(18 78 194 / 0.45);
-}
-
-[data-theme='e'] .qg-popover {
-  background: linear-gradient(rgb(21 53 99 / 0.86), rgb(9 28 63 / 0.88));
-}
-
-/* Mask just the edge above the dock. A mask on the scroll container
-   would isolate its glass panels from the sky behind them. */
-[data-theme='e'] .qg-dock::before {
-  inset: -28px 0 0;
-  z-index: -1;
-  background-image: var(--qg-sky);
-  background-position: center bottom;
-  background-size: 100% var(--app-h, 100dvh);
-  background-repeat: no-repeat;
-  -webkit-mask-image: linear-gradient(transparent, black 28px);
-  mask-image: linear-gradient(transparent, black 28px);
-}
-
-[data-theme='e'] .qg-nav-dock {
-  --qg-frost: blur(26px) saturate(165%);
-  background: linear-gradient(rgb(14 42 88 / 0.48), rgb(9 28 64 / 0.60));
-  border-radius: 34px;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.38), 0 12px 30px -10px rgb(7 25 62 / 0.3);
-}
-
-[data-theme='e'] .qg-nav-dock [aria-current='page'] {
-  background: linear-gradient(rgb(255 255 255 / 0.26), rgb(145 204 255 / 0.12));
-  border-color: var(--qg-edge);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.44);
-}
-
-[data-theme='e'] .qg-category-tile {
-  background-image: linear-gradient(140deg, color-mix(in srgb, currentColor 46%, transparent), transparent 70%);
-  box-shadow: inset 0 0 0 1px var(--qg-edge), 0 3px 8px rgb(10 29 63 / 0.16);
-}
-
-/* Floating list controls can cross the entire gradient as the user scrolls. */
-[data-theme='e'] .qg-on-scroll,
-[data-theme='e'] [data-pagination-sentinel] {
-  background: rgb(var(--qg-base-rgb) / 0.9);
-  border-radius: 20px;
-  padding: 8px;
-}
-
-[data-theme='e'] .qg-auth {
-  justify-content: flex-start;
-  padding-top: clamp(32px, 16dvh, 180px);
-}
-
-[data-theme='e'] .auth-input::placeholder {
-  opacity: 1;
-}
-
-[data-theme='e'] .qg-week-range {
-  background: rgb(224 242 255 / 0.76);
-  border-radius: 20px;
-  padding-block: 6px;
 }
 
 .qg-disc {
@@ -678,14 +468,11 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-}
-
-/* Safari samples the page behind the safe area, including standalone mode. */
-html, body, .app-frame {
-  background: var(--mesh-top);
+  background: var(--qg-base);
 }
 
 body {
+  background: var(--qg-base);
   color: var(--qg-primary);
   font-family: var(--font-ui);
   font-variant-numeric: tabular-nums;
@@ -813,7 +600,7 @@ input, button, select, textarea {
   border-radius: var(--radius-md);
 }
 
-/* ─── Auth pages ─── */
+/* ─── Auth pages (no backdrop-filter blur) ─── */
 .auth-page {
   background: var(--qg-base);
 }
@@ -874,6 +661,9 @@ input, button, select, textarea {
     position: absolute;
     bottom: auto;
     height: var(--app-h, 100%);
+  }
+  html.standalone {
+    background: var(--qg-base);
   }
 }
 

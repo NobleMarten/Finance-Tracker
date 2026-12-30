@@ -12,11 +12,11 @@ export default function ThemePicker() {
       <div className="mb-2.5 px-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--qg-quiet)]">
         Тема
       </div>
-      <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Тема оформления">
+      <div className="grid grid-cols-4 gap-2 max-[359px]:gap-1.5" role="radiogroup" aria-label="Тема оформления">
         {THEMES.map(({ id, label, swatch }) => {
           const active = current === id
           return (
-            <label key={id} className="group flex min-w-0 cursor-pointer flex-col items-center gap-1.5">
+            <label key={id} className="group flex cursor-pointer flex-col items-center gap-1.5">
               <input
                 type="radio"
                 name="theme"
@@ -42,7 +42,7 @@ export default function ThemePicker() {
               </span>
               <span
                 className={cn(
-                  'text-[12px] font-semibold max-[359px]:text-[11px]',
+                  'text-[12px] font-semibold',
                   active ? 'text-[var(--qg-primary)]' : 'text-[var(--qg-quiet)]',
                 )}
               >

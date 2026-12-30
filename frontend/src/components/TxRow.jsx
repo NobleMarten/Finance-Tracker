@@ -32,12 +32,12 @@ export function CategoryTile({ title, meta = getCategoryMeta(title), size = 39, 
   return (
     <span
       aria-hidden="true"
-      className={cn('qg-category-tile flex flex-shrink-0 items-center justify-center', className)}
+      className={cn('flex flex-shrink-0 items-center justify-center', className)}
       style={{
         width: size,
         height: size,
         borderRadius: rounded,
-        backgroundColor: meta.bg,
+        background: meta.bg,
         border: `1px solid ${meta.border}`,
         color: meta.fg,
       }}
