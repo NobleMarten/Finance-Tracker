@@ -1,9 +1,6 @@
-/**
- * QuietGlass dark frame for login / register / password reset (zero blur).
- */
 export default function AuthShell({ children }) {
   return (
-    <div className="qg-atmosphere flex min-h-[100dvh] flex-col items-center justify-center px-5 py-8">
+    <div className="qg-atmosphere qg-auth flex min-h-[100dvh] flex-col items-center justify-center px-5 py-8">
       <div className="w-full max-w-[420px]">
         <div
           className="mb-7 flex items-center gap-3.5 px-1"
@@ -13,8 +10,8 @@ export default function AuthShell({ children }) {
             ₽
           </span>
           <div>
-            <div className="text-[18px] font-bold tracking-[-0.02em] text-[var(--qg-primary)]">Finance</div>
-            <div className="text-[12px] font-medium text-[var(--qg-secondary)]">Учёт расходов</div>
+            <div className="text-[18px] font-bold tracking-[-0.02em] text-[var(--qg-canvas-ink)]">Finance</div>
+            <div className="text-[12px] font-medium text-[var(--qg-canvas-muted)]">Учёт расходов</div>
           </div>
         </div>
 

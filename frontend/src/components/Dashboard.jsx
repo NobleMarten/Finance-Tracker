@@ -1,9 +1,9 @@
-import { usePreference, ACTIONS } from '../lib/preferences'
+import { usePreference } from '../lib/preferences'
 import { haptic } from '../lib/haptics'
 import { forwardRef, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
-  CalendarDays, CalendarMinus, Check, ChevronDown, ChevronRight, ChevronUp,
-  Eye, EyeOff, Plus, Receipt, Repeat2, Search, Settings, UserRound, History, ChartColumn,
+  CalendarDays, Check, ChevronDown, ChevronRight, ChevronUp,
+  Eye, EyeOff, Plus, Receipt, Settings, UserRound,
 } from 'lucide-react'
 import { useReport } from '../hooks/useReports'
 import { useDisplay } from '../context/DisplayContext'
@@ -12,9 +12,8 @@ import MoneyAmount from './MoneyAmount'
 import BudgetPaceCard from './BudgetPaceCard'
 import AnimatedTotal from './AnimatedTotal'
 import TxRow, { CategoryTile } from './TxRow'
-import { repeatPick } from '../utils/repeatPick'
-import { dayHeading, toDateInput, yesterdayInput } from '../utils/date'
-import { currentMonth, fmtTime, NO_TITLE, titleOf } from '../utils/format'
+import { dayHeading, toDateInput } from '../utils/date'
+import { currentMonth, fmtTime, titleOf } from '../utils/format'
 import { formatDisplayAmount, scaledHeroSize } from '../utils/currency'
 import { cn } from '@/lib/utils'
 
@@ -53,12 +52,11 @@ function periodCaption(period) {
 }
 
 export default function Dashboard({
-  transactions, onEdit, onRefresh, onNavigate, onOpenSearch, onAdd, onOpenProfile, onOpenSettings,
+  transactions, onEdit, onRefresh, onNavigate, onAdd, onOpenProfile, onOpenSettings,
   desktop = false, pagination, reports,
 }) {
   const defaultPeriod = usePreference('period')
   const recent = usePreference('recent') ?? (desktop ? 10 : 8)
-  const actions = usePreference('actions')
   const [period, setPeriod] = useState(defaultPeriod)
   useEffect(() => setPeriod(defaultPeriod), [defaultPeriod])
   const [currencyOpen, setCurrencyOpen] = useState(false)
@@ -95,7 +93,6 @@ export default function Dashboard({
   const value = displayedTotals?.[period] ?? null
   const recentItems = useMemo(() => sorted.slice(0, recent), [sorted, recent])
   const weekTx = useMemo(() => sorted.filter(t => t.ts >= w0).slice(0, 8), [sorted, w0])
-  const repeat = useMemo(() => repeatPick(sorted), [sorted])
 
   const currencyBtnRef = useRef(null)
   const currencyMenuRef = useRef(null)
@@ -225,71 +222,40 @@ export default function Dashboard({
     ? `Валюта ${currency}, изменить валюту`
     : `${heroFormatted.main}${heroFormatted.fraction} ${currency}, изменить валюту`
 
-  const quickActions = [
-    {
-      key: 'add',
-      aria: 'Добавить расход',
-      Icon: Plus,
-      primary: true,
-      onClick: () => onAdd?.(),
-    },
-    {
-      key: 'yesterday',
-      aria: 'Добавить расход за вчера',
-      Icon: CalendarMinus,
-      onClick: () => onAdd?.(yesterdayInput()),
-    },
-    {
-      key: 'repeat',
-      aria: repeat
-        ? `Повторить: ${repeat.description || NO_TITLE}, ${formatPlain(repeat.amount)}`
-        : 'Повторить трату',
-      Icon: Repeat2,
-      onClick: repeat ? () => onAdd?.(null, { amount: repeat.amount, description: repeat.description }) : null,
-    },
-    {
-      key: 'search',
-      aria: 'Поиск по операциям',
-      Icon: Search,
-      onClick: () => onOpenSearch?.(),
-    },
-    { key: 'history', aria: 'Открыть историю', Icon: History, onClick: () => onNavigate(1) },
-    { key: 'stats', aria: 'Открыть статистику', Icon: ChartColumn, onClick: () => onNavigate(3) },
-  ]
+  const stackToday = !hidden && formatPlain(displayedTotals?.day).length >= 10
 
   const heroBlock = (
-    <div className={cn('relative', desktop ? 'qg-stats-card px-8 pb-7 pt-7' : 'px-[19px]')}>
+    <div className={cn('relative', desktop ? 'qg-stats-card px-8 pb-7 pt-7' : 'px-4')}>
       {/* Mobile top bar: 44x44 profile button on left, local date strictly centered, settings on the right. */}
       {!desktop && (
         <div
-          className="grid grid-cols-[44px_1fr_44px] items-center"
+          className="grid grid-cols-[44px_1fr_44px] items-center px-1"
           style={{
             // Keep the icon and date clear of the iOS status bar fade.
             paddingTop: 'max(14px, min(4.5svh, 39px), calc(env(safe-area-inset-top) + 24px))',
-            marginBottom: 'clamp(-8px, 0px - env(safe-area-inset-top), 0px)',
           }}
         >
           <button
             type="button"
             onClick={onOpenProfile}
             aria-label="Профиль"
-            className="qg-profile-btn flex h-[44px] w-[44px] items-center justify-center rounded-full text-[var(--qg-primary)] transition-transform duration-150 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
+            className="qg-header-btn flex h-[44px] w-[44px] items-center justify-center rounded-full transition-transform duration-150 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-canvas-muted)]"
           >
             <UserRound className="h-[22px] w-[22px]" strokeWidth={1.9} />
           </button>
-          <div className="truncate text-center text-[17px] font-semibold tracking-[-0.01em] text-[#e5def0]">
+          <div className="truncate text-center text-[17px] font-semibold tracking-[-0.01em] text-[var(--qg-canvas-ink)]">
             {headerDate(now)}
           </div>
           <button type="button" aria-label="Настройки" onClick={() => onOpenSettings('general')}
-            className="qg-profile-btn flex h-11 w-11 items-center justify-center rounded-full text-[var(--qg-primary)] transition-transform active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]">
+            className="qg-header-btn flex h-11 w-11 items-center justify-center rounded-full transition-transform active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-canvas-muted)]">
             <Settings size={22} strokeWidth={1.9} />
           </button>
         </div>
       )}
 
       {/* Period caption + Eye toggle */}
-      <div className={cn('flex items-center justify-center gap-1', desktop ? 'mt-0' : 'mt-4')}>
-        <span className="text-[14.5px] font-medium tracking-[-0.01em] text-[var(--qg-secondary)]">
+      <div className="mt-4 flex items-center justify-center gap-1 lg:mt-0">
+        <span className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--qg-canvas-muted)]">
           {periodCaption(period)}
         </span>
         <button
@@ -297,7 +263,7 @@ export default function Dashboard({
           onClick={toggleHidden}
           aria-label={hidden ? 'Показать финансовые суммы' : 'Скрыть финансовые суммы'}
           aria-pressed={hidden}
-          className="flex h-[32px] w-[32px] items-center justify-center rounded-full text-[var(--qg-quiet)] transition-colors hover:bg-white/[0.06] hover:text-[var(--qg-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
+          className="flex h-[32px] w-[32px] items-center justify-center rounded-full text-[var(--qg-canvas-quiet)] transition-colors hover:bg-white/[0.06] hover:text-[var(--qg-canvas-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-canvas-muted)]"
         >
           {hidden
             ? <EyeOff className="h-[17px] w-[17px]" strokeWidth={1.9} />
@@ -306,17 +272,17 @@ export default function Dashboard({
       </div>
 
       {/* Centered total + Currency trigger (>=44px height) */}
-      <div className={cn('relative mt-[2px] flex flex-col items-center', currencyOpen && 'z-40')}>
+      <div className={cn('relative mt-1 flex flex-col items-center', currencyOpen && 'z-40')}>
         <div
           role="tabpanel"
           id={panelId}
           aria-label={periodCaption(period)}
           tabIndex={0}
-          className="flex max-w-full items-center justify-center gap-1.5 outline-none focus-visible:ring-2 focus-visible:ring-[var(--qg-accent)] rounded-2xl px-1"
+          className="flex max-w-full items-center justify-center gap-1.5 outline-none focus-visible:ring-2 focus-visible:ring-[var(--qg-canvas-muted)] rounded-2xl px-1"
         >
           <div
             aria-live="polite"
-            className="whitespace-nowrap font-extrabold leading-[1.08] tracking-[-0.04em] tabular-nums text-[var(--qg-primary)]"
+            className="whitespace-nowrap font-extrabold leading-[1.08] tracking-[-0.04em] tabular-nums text-[var(--qg-canvas-ink)]"
             style={{ fontSize: heroFontSize }}
           >
             {hidden ? (
@@ -330,7 +296,6 @@ export default function Dashboard({
                 revision={reports.revision}
                 rub={value}
                 withSymbol={false}
-                fractionClassName="text-[#a19aa9]"
               />
             )}
           </div>
@@ -343,9 +308,9 @@ export default function Dashboard({
             aria-expanded={currencyOpen}
             aria-controls={currencyMenuId}
             aria-label={currencyBtnAria}
-            className="relative z-40 flex min-h-[45px] flex-shrink-0 items-center gap-1 rounded-2xl px-2 text-[18px] font-semibold tracking-[-0.01em] text-[var(--qg-primary)] transition-colors hover:bg-white/[0.06] active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]"
+            className="relative z-40 flex min-h-[45px] flex-shrink-0 items-center gap-1 rounded-2xl px-1 text-[27px] font-bold leading-none text-[var(--qg-canvas-quiet)] transition-colors hover:bg-white/[0.06] active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-canvas-muted)]"
           >
-            <span>{currency}</span>
+            <span>{currency === 'USD' ? '$' : '₽'}</span>
             {currencyOpen
               ? <ChevronUp className="h-[17px] w-[17px]" strokeWidth={2.2} />
               : <ChevronDown className="h-[17px] w-[17px]" strokeWidth={2.2} />}
@@ -406,7 +371,7 @@ export default function Dashboard({
         )}
 
         {summaryError && (
-          <div className="mt-2 text-center text-[12px] text-[var(--qg-secondary)]">
+          <div className="mt-2 text-center text-[12px] text-[var(--qg-canvas-muted)]">
             <p role="alert">Не удалось загрузить итог: {summaryError}</p>
             <button
               type="button"
@@ -414,7 +379,7 @@ export default function Dashboard({
                 if (current.error) current.retry()
                 if (needsEarlier && earlier.error) earlier.retry()
               }}
-              className="mt-1 rounded px-2 py-0.5 font-semibold text-[var(--qg-accent)] underline"
+              className="mt-1 rounded px-2 py-0.5 font-semibold text-[var(--qg-canvas-ink)] underline"
             >
               Повторить
             </button>
@@ -422,9 +387,9 @@ export default function Dashboard({
         )}
       </div>
 
-      {/* Layered periodStrip tucked behind the quick actions glass panel */}
-      <div className={cn('relative', desktop ? 'mx-auto mt-6 max-w-[420px]' : 'mt-[22px]')}>
-        <div className="qg-ribbon relative z-10 mx-[10px] flex h-[76px] items-start justify-between gap-2 px-3.5 pt-[10px]">
+      {/* The ribbon reserves space for the overlapping Add panel. */}
+      <div className={cn('relative', desktop ? 'mx-auto mt-6 max-w-[420px]' : 'mt-7')}>
+        <div className="qg-ribbon relative z-10 mx-[10px] flex flex-wrap items-center justify-between gap-x-1 px-4 pb-[34px] max-[359px]:px-2.5">
           <button
             ref={periodBtnRef}
             type="button"
@@ -434,7 +399,7 @@ export default function Dashboard({
             aria-expanded={periodOpen}
             aria-controls={periodMenuId}
             aria-label={`Период: ${currentPeriodLabel}. Изменить`}
-            className="-ml-1.5 -mt-2 flex min-h-[44px] items-center gap-1.5 rounded-xl px-2 text-[14px] font-bold tracking-[-0.01em] text-[var(--qg-primary)] transition-colors hover:bg-white/[0.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+            className="-ml-1.5 flex min-h-[44px] items-center gap-1.5 rounded-xl px-1.5 text-[15px] max-[359px]:gap-1 max-[359px]:text-[13px] font-bold tracking-[-0.01em] text-[var(--qg-primary)] transition-colors hover:bg-white/[0.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
           >
             <CalendarDays className="h-[18px] w-[18px] flex-shrink-0" strokeWidth={2} />
             <span>{currentPeriodLabel}</span>
@@ -444,12 +409,13 @@ export default function Dashboard({
           </button>
 
           <div className={cn(
-            'flex whitespace-nowrap font-semibold tracking-[-0.01em] text-[#f6f2fa]',
-            formatPlain(displayedTotals?.day).length >= 10 && !hidden
-              ? '-mt-1.5 flex-col items-end text-[12px] leading-4'
-              : 'items-center gap-2 pt-[2px] text-[14px]',
+            'ml-auto flex whitespace-nowrap font-semibold tracking-[-0.01em] text-[var(--qg-primary)]',
+            stackToday
+              ? 'flex-col items-end py-1 text-[12px] leading-4 max-[359px]:text-[11px]'
+              : 'items-center gap-1 text-[14px] max-[359px]:text-[12px]',
           )}>
-            <span className="text-white/85">Сегодня</span>
+            <span>Сегодня</span>
+            {!stackToday && <span aria-hidden="true">·</span>}
             <MoneyAmount rub={displayedTotals?.day ?? null} />
           </div>
         </div>
@@ -502,35 +468,15 @@ export default function Dashboard({
           </div>
         )}
 
-        {/* Quick actions panel overlapping periodStrip by 34px */}
-        <div className="qg-quick-panel relative z-20 -mt-[34px] grid min-h-[101px] grid-cols-4 items-start px-1.5 py-[13px]">
-          {actions.map(id => quickActions.find(action => action.key === id)).map(({ key, aria, Icon, primary, onClick }) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => { haptic(); onClick?.() }}
-              disabled={!onClick}
-              aria-label={aria}
-              className="group relative z-10 flex min-w-0 flex-col items-center gap-[7px] disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)] rounded-2xl"
-            >
-              <span
-                className={cn(
-                  'flex h-[52px] w-[52px] items-center justify-center rounded-full transition-transform duration-150 group-active:scale-90',
-                  primary ? 'qg-disc-primary text-white' : 'qg-disc text-[#f1edf3]',
-                )}
-              >
-                <Icon className="h-[24px] w-[24px]" strokeWidth={primary ? 2.3 : 1.9} />
-              </span>
-              <span
-                className={cn(
-                  'max-w-full truncate px-0.5 text-[12.5px] max-[359px]:text-[11px] font-semibold leading-tight tracking-[-0.01em]',
-                  primary ? 'text-[var(--qg-primary)]' : 'text-[#dad5df]',
-                )}
-              >
-                {ACTIONS[key]}
-              </span>
-            </button>
-          ))}
+        <div className="qg-quick-panel relative z-20 -mt-[34px] p-3">
+          <button
+            type="button"
+            onClick={() => { haptic(); onAdd?.() }}
+            className="qg-add-cta relative flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-bold text-white transition-transform active:scale-[0.985] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            <Plus aria-hidden="true" size={20} strokeWidth={2.3} />
+            Добавить расход
+          </button>
         </div>
       </div>
     </div>
@@ -538,7 +484,7 @@ export default function Dashboard({
 
   const paceCard = current.data && (
     <BudgetPaceCard spentRub={current.data.currentmonth} now={now} onSettings={() => onOpenSettings('budget')}
-      className={desktop ? '' : 'mx-[19px] mt-5 shrink-0'} />
+      className={desktop ? '' : 'mx-4 mt-5 shrink-0'} />
   )
 
   if (desktop) {
@@ -584,8 +530,8 @@ export default function Dashboard({
       {heroBlock}
 
       {paceCard}
-      <section className="mt-[24px] px-[19px]">
-        <div className="qg-glass-card px-4 pb-2 pt-[14px]">
+      <section className="mt-5 px-4">
+        <div className="qg-glass-card px-[19px] pb-2 pt-3 max-[359px]:px-3">
           <RecentHeader onAll={() => onNavigate?.(1)} />
           <RecentList loading={pagination.refreshing} items={recentItems} onEdit={onEdit} onAdd={() => onAdd?.()} />
         </div>
