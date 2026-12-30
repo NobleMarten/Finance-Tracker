@@ -1,6 +1,3 @@
-/**
- * Полоса «данные могут быть устаревшими» в тёмной палитре QuietGlass.
- */
 export default function OfflineBanner({ message, onRetry, desktop = false }) {
   if (!message) return null
 
@@ -11,7 +8,7 @@ export default function OfflineBanner({ message, onRetry, desktop = false }) {
       }`}
       role="status"
       style={{
-        background: 'var(--warning-soft)',
+        background: 'var(--qg-alert-bg, var(--warning-soft))',
         border: '1px solid var(--warning-border)',
         borderRadius: 16,
       }}

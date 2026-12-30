@@ -41,13 +41,11 @@ export default function App() {
   const [editingExpense, setEditingExpense] = useState(null)
   const [addOpen, setAddOpen] = useState(false)
   const [addDate, setAddDate] = useState(null)
-  const [addPrefill, setAddPrefill] = useState(null)
   const [addKey, setAddKey] = useState(0)
   const lastEdited = useRef(null)
   if (editingExpense) lastEdited.current = editingExpense
   // History period selection persists across tab switches.
   const [historyView, setHistoryView] = useState({ seg: 0, offset: 0 })
-  const [historySearchSeq, setHistorySearchSeq] = useState(0)
   const [tokensOpen, setTokensOpen] = useState(false)
   const [settingsSection, setSettingsSection] = useState(null)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -67,10 +65,9 @@ export default function App() {
     setTimeout(() => setToast(msg), 10)
   }
 
-  /** `date` is `YYYY-MM-DD`; omitted means today. `prefill` is { amount, description }. */
-  const openAdd = (date = null, prefill = null) => {
+  /** `date` is `YYYY-MM-DD`; omitted means today. */
+  const openAdd = (date = null) => {
     setAddDate(typeof date === 'string' ? date : null)
-    setAddPrefill(prefill && typeof prefill.amount === 'number' ? prefill : null)
     setAddKey(k => k + 1)
     setAddOpen(true)
   }
@@ -78,14 +75,7 @@ export default function App() {
   const navigate = (next) => {
     if (next === 2) { openAdd(); return }
     setScrolled(false)
-    setHistorySearchSeq(0)
     setScreen(next)
-  }
-
-  const openHistorySearch = () => {
-    setScrolled(false)
-    setHistorySearchSeq(s => s + 1)
-    setScreen(1)
   }
 
   const handleManualRefresh = async () => {
@@ -196,7 +186,6 @@ export default function App() {
           onEdit={setEditingExpense}
           onRefresh={refresh}
           onNavigate={navigate}
-          onOpenSearch={openHistorySearch}
           onAdd={openAdd}
           onOpenProfile={() => setProfileOpen(true)}
           onOpenSettings={setSettingsSection}
@@ -218,7 +207,6 @@ export default function App() {
           onAddExpense={(date) => openAdd(date)}
           view={historyView}
           onViewChange={setHistoryView}
-          searchFocusSeq={historySearchSeq}
           desktop={isDesktop}
         />
       )}
@@ -259,8 +247,6 @@ export default function App() {
           onAdd={handleAdd}
           onClose={() => setAddOpen(false)}
           initialDate={addDate}
-          initialAmount={addPrefill?.amount}
-          initialDesc={addPrefill?.description}
           repeatSuggestion={repeatSuggestion}
           transactions={transactions}
           desktop={isDesktop}
@@ -319,15 +305,12 @@ export default function App() {
           {toast && <Toast message={toast} onClose={() => setToast(null)} desktop />}
         </div>
       ) : (
-        <div
-          className="app-frame flex justify-center overflow-hidden"
-          style={{ background: 'var(--qg-base)' }}
-        >
+        <div className="app-frame flex justify-center overflow-hidden">
           <div data-compact={compact} className="qg-atmosphere relative flex h-full w-full max-w-md flex-col overflow-hidden">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 top-0 z-30 transition-opacity duration-200"
-              style={{ height: 'env(safe-area-inset-top)', background: 'var(--qg-base)', opacity: scrolled ? 0.94 : 0 }}
+              style={{ height: 'env(safe-area-inset-top)', background: 'var(--mesh-top)', opacity: scrolled ? 0.94 : 0 }}
             />
             <div
               className="flex min-h-0 flex-1 flex-col"

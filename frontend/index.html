@@ -7,17 +7,17 @@
   <meta name="description" content="Finance Tracker — учёт расходов" />
   <title>Finance Tracker</title>
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <!-- QuietGlass dark themes: status bar and desktop chrome match the active theme base. -->
-  <meta name="theme-color" content="#060a10" media="(max-width: 1023px)" />
-  <meta name="theme-color" content="#060a10" media="(min-width: 1024px)" />
+  <!-- Match browser chrome to the top of the active canvas. -->
+  <meta name="theme-color" content="#dff0ff" media="(max-width: 1023px)" />
+  <meta name="theme-color" content="#dff0ff" media="(min-width: 1024px)" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Finance" />
   <link rel="manifest" href="/manifest.json" />
   <!-- Saved theme before first paint: mirrors applyTheme() in src/lib/theme.js. -->
   <script>
     (function () {
-      var tops = { a: '#060a10', b: '#0c070c', c: '#08070b', d: '#070607' }
-      var id = 'a'
+      var tops = { e: '#dff0ff', a: '#060a10', b: '#0c070c', c: '#08070b', d: '#070607' }
+      var id = 'e'
       try { var s = localStorage.getItem('ft_theme'); if (Object.hasOwn(tops, s)) id = s } catch (e) {}
       document.documentElement.dataset.theme = id
       var metas = document.querySelectorAll('meta[name="theme-color"]')
