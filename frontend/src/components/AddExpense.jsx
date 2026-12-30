@@ -13,7 +13,6 @@ export default function AddExpense({
   onAdd, onClose, initialDate, initialAmount, initialDesc,
   repeatSuggestion = null, transactions = [], desktop = false,
 }) {
-  // initialAmount / initialDesc prefill the form for «Повторить» on the home screen.
   const [amt, setAmt] = useState(() => (initialAmount > 0 ? String(initialAmount) : ''))
   const [desc, setDesc] = useState(initialDesc ?? '')
   const [date, setDate] = useState(() => initialDate ?? todayInput())

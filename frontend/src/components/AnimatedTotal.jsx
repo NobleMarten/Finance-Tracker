@@ -5,7 +5,7 @@ import { usePrefersReducedMotion } from '../hooks/useReducedMotion'
 import { formatDisplayAmount } from '../utils/currency'
 import MoneyAmount from './MoneyAmount'
 
-export default function AnimatedTotal({ rub, revision, withSymbol = true, fractionClassName }) {
+export default function AnimatedTotal({ rub, revision, withSymbol = true }) {
   const { currency, rate, hidden } = useDisplay()
   const animate = usePreference('animate')
   const reduced = usePrefersReducedMotion() || !animate
@@ -37,9 +37,9 @@ export default function AnimatedTotal({ rub, revision, withSymbol = true, fracti
 
   // The final amount always defines layout and is the only value read by VoiceOver.
   return (
-    <span className="qg-total relative inline-block tabular-nums">
+    <span className="qg-total [--qg-fraction:currentColor] relative inline-block tabular-nums">
       <span ref={overlay} aria-hidden="true" className="absolute inset-0 pointer-events-none" />
-      <MoneyAmount rub={rub} withSymbol={withSymbol} fractionClassName={fractionClassName} />
+      <MoneyAmount rub={rub} withSymbol={withSymbol} />
     </span>
   )
 }

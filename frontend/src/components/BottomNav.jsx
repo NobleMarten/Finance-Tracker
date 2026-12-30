@@ -10,17 +10,17 @@ const ITEMS = [
 
 /**
  * QuietGlass floating 3-tab dock: Главная · История · Статистика.
- * Sits above the iOS home indicator via safe-area; zero backdrop-filter blur;
+ * Sits above the iOS home indicator via safe-area.
  * `touchAction: 'manipulation'` keeps single-tap switching instant on iOS.
  */
 export default function BottomNav({ screen, onNavigate }) {
   return (
     <nav
       aria-label="Основная навигация"
-      className="qg-dock relative z-40 flex shrink-0 justify-center px-[19px]"
+      className="qg-dock relative z-40 flex shrink-0 justify-center px-4"
       style={{ touchAction: 'manipulation' }}
     >
-      <div className="qg-nav-dock pointer-events-auto flex h-[62px] w-full max-w-[352px] items-center p-[5px]">
+      <div className="qg-nav-dock pointer-events-auto flex h-[66px] w-full max-w-[338px] items-center p-[5px]">
         {ITEMS.map(({ screen: target, label, Icon }) => {
           const active = screen === target
           return (
@@ -34,13 +34,9 @@ export default function BottomNav({ screen, onNavigate }) {
               aria-label={label}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'flex h-[52px] flex-1 flex-col items-center justify-center gap-[3px] rounded-[26px] transition-colors duration-150 active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]',
-                active ? 'text-[var(--qg-primary)]' : 'text-[#bcbac2] hover:text-[var(--qg-primary)]',
+                'flex h-[54px] flex-1 border border-transparent flex-col items-center justify-center gap-[3px] rounded-[26px] transition-colors duration-150 active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--qg-accent)]',
+                active ? 'text-[var(--qg-primary)]' : 'text-[var(--qg-secondary)] hover:text-[var(--qg-primary)]',
               )}
-              style={active ? {
-                background: 'linear-gradient(120deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.031) 100%)',
-                border: '1px solid rgba(255,255,255,0.05)',
-              } : { border: '1px solid transparent' }}
             >
               <Icon
                 className="h-[22px] w-[22px]"
